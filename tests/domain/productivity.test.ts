@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { nextOccurrence } from '../../src/domain/services/recurrence';
+import { achievements, goalProgress, inferEnergy, sessionMinutes, suggestReminderTime } from '../../src/domain/services/productivity';
+import { calculatePriorityScore } from '../../src/domain/services/prioritization';
+import { filterTasks } from '../../src/domain/services/taskFiltering';
+import { validateCreateTaskInput } from '../../src/domain/services/taskValidation';
+import { getInitialSeedTasks } from '../../src/infrastructure/repositories/taskRepository';
+import type { Recurrence } from '../../src/domain/entities/task';
+import type { Goal, TimeSession } from '../../src/domain/entities/productivity';
+import { taskAlerts } from '../../src/domain/services/reminderPlanning';
+
+test('Recurrence preserves month-end and leap-year anchors, skips exceptions and respects the end', () => {
+  const monthly: Recurrence = { frequency: 'monthly', interval: 1, anchorDate: '2024-01-31', excludedDates: [] };
+  assert.equal(nextOccurrence(monthly, '2024-01-31'), '2024-02-29');
+  assert.equal(nextOccurrence(monthly, '2024-02-29'), '2024-03-31');
+  const yearly: Recurrence = { ...monthly, frequency: 'yearly', anchorDate: '2024-02-29' };
+  assert.equal(nextOccurrence(yearly, '2024-02-29'), '2025-02-28');
+  assert.equal(nextOccurrence(yearly, '2027-02-28'), '2028-02-29');
+  assert.equal(nextOccurrence({ ...monthly, excludedDates: ['2024-02-29'] }, '2024-01-31'), '2024-03-31');
+  assert.equal(nextOccurrence({ ...monthly, until: '2024-02-01' }, '2024-01-31'), undefined);
+  assert.equal(nextOccurrence({ ...monthly, frequency: 'weekly', interval: 2 }, '2024-01-31'), '2024-02-14');
+  assert.equal(nextOccurrence({ ...monthly, frequency: 'custom', interval: 3 }, '2024-01-31'), '2024-02-03');
+  assert.equal(nextOccurrence({ ...monthly, anchorDate: '0099-12-31' }, '0099-12-31'), '0100-01-31');
+});
+
+test('Reminder plans preserve multiple offsets, remove completed/archived tasks and discard past alerts', () => {
+  const task = { ...getInitialSeedTasks()[0], dueDate: '2026-10-19', dueTime: '12:00', reminderMinutes: [0, 15, 60] };
+  const reference = new Date('2026-10-19T11:30:00').getTime();
+  const alerts = taskAlerts([task], reference);
+  assert.deepEqual(alerts.map(a => new Date(a.at).getMinutes()), [45, 0]);
+  assert.equal(new Set(alerts.map(a => a.id)).size, 2);
+  assert.deepEqual(taskAlerts([{ ...task, status: 'done' }, { ...task, archived: true }], reference), []);
+  assert.equal(validateCreateTaskInput({ ...task, dueDate: '' }).isValid, false);
+});
+
+test('Contextual priorities are bounded, deterministic and react to energy/context overrides', () => {
+  const task = { ...getInitialSeedTasks()[0], energy: 'high' as const, context: 'casa' };
+  const date = new Date('2026-10-18T10:00:00');
+  const fit = calculatePriorityScore(task, date, { energy: 'high', context: 'casa' });
+  const mismatch = calculatePriorityScore(task, date, { energy: 'low', context: 'rua' });
+  assert.equal(fit.score - mismatch.score, 25);
+  assert.ok(fit.score <= 100 && fit.score >= 0);
+  assert.deepEqual(fit, calculatePriorityScore(task, date, { energy: 'high', context: 'casa' }));
+  assert.equal(inferEnergy([], new Date('2026-10-18T23:00:00')), 'low');
+  assert.equal(inferEnergy(Array.from({ length: 3 }, () => ({ ...task, completedAt: new Date('2026-10-17T23:00:00').toISOString(), difficulty: 5 })), new Date('2026-10-18T23:00:00')), 'high');
+});
+
+test('Search combines formatted notes, comments, tags, dates, folders and multiple projects', () => {
+  const task = { ...getInitialSeedTasks()[0], notes: '**Alquimia**', comments: 'Biblioteca', tags: [{ name: 'Leitura', color: '#123456' }], projectIds: ['second'], folder: 'Estudos', createdAt: '2026-10-01T12:00:00Z', dueDate: '2026-10-20', important: true, urgent: false };
+  assert.equal(filterTasks([task], { searchQuery: 'biblioteca', projectId: 'second', tag: 'Leitura', createdFrom: '2026-10-01', createdTo: '2026-10-01', dueTo: '2026-10-21', folder: 'Estudos', quadrant: '01' }).length, 1);
+  assert.equal(filterTasks([task], { searchQuery: 'ALQUIMIA' }).length, 1);
+  assert.equal(filterTasks([task], { dueFrom: '2026-10-21' }).length, 0);
+});
+
+test('Timers derive elapsed time from timestamps, clamp focus deadlines and preserve parallel time', () => {
+  const session: TimeSession = { id: 's', label: 'Estudar', kind: 'focus', startedAt: '2026-10-18T10:00:00Z', updatedAt: '2026-10-18T10:00:00Z', plannedMinutes: 50 };
+  assert.equal(sessionMinutes(session, new Date('2026-10-18T10:23:30Z')), 23.5);
+  assert.equal(sessionMinutes(session, new Date('2026-10-18T12:00:00Z')), 50);
+  assert.equal(sessionMinutes({ ...session, kind: 'background', plannedMinutes: undefined }, new Date('2026-10-18T12:00:00Z')), 120);
+  assert.equal(sessionMinutes(session, new Date('2026-10-18T09:00:00Z')), 0);
+});
+
+test('Reminder suggestions avoid busy calendar slots and use completion patterns', () => {
+  const task = { ...getInitialSeedTasks()[0], estimatedMinutes: 60, dueDate: '2026-10-18', dueTime: '18:00' };
+  const reference = new Date('2026-10-18T08:30:00');
+  const history = [{ ...task, completedAt: new Date('2026-10-17T10:00:00').toISOString() }];
+  assert.equal(suggestReminderTime(task, history, [], reference)?.getHours(), 10);
+  const busy = [{ start: new Date('2026-10-18T09:00:00').getTime(), end: new Date('2026-10-18T11:00:00').getTime() }];
+  assert.equal(suggestReminderTime(task, history, busy, reference)?.getHours(), 11);
+  assert.equal(suggestReminderTime({ ...task, dueTime: '09:00' }, history, busy, reference), undefined);
+});
+
+test('XP does not reward skipped occurrences and hierarchical goals count each linked task once', () => {
+  const t = { ...getInitialSeedTasks()[0], status: 'done' as const, completedAt: new Date().toISOString(), goalId: 'child' };
+  const goals: Goal[] = [{ id: 'parent', title: 'Ano', period: 'year', target: 10, dueDate: '2026-12-31', updatedAt: t.updatedAt }, { id: 'child', parentId: 'parent', title: 'Mês', period: 'month', target: 3, dueDate: '2026-10-31', updatedAt: t.updatedAt }];
+  assert.equal(goalProgress(goals[0], goals, [t]).completed, 1);
+  assert.equal(achievements([{ ...t, skipped: true }]).xp, 0);
+  assert.equal(achievements([t]).today, 1);
+});
+
+test('Extended runtime validation rejects malformed rules, reminders and metadata', () => {
+  const task = getInitialSeedTasks()[0];
+  for (const patch of [{ recurrence: { frequency: 'daily', interval: 0 } }, { energy: 'invalid' }, { reminderMinutes: [-1] }, { reminderMinutes: [10, 10] }, { actualMinutes: NaN }, { difficulty: 6 }, { tags: [{ name: 'X', color: 'red' }] }, { projectIds: ['a', 'a'] }, { locationReminder: { latitude: 91, longitude: 0, radius: 10, label: '' } }]) {
+    assert.equal(validateCreateTaskInput({ ...task, ...patch } as never).isValid, false);
+  }
+});

@@ -1,13 +1,16 @@
 ﻿import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, Modal, Platform } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, Platform } from 'react-native';
+import { MobileModal as Modal } from './MobileModal';
 import { TaskSortOrder, Project } from '../../domain/entities/task';
 import { VALID_PRIORITIES, VALID_CATEGORIES } from '../../domain/services/taskValidation';
 import { colors } from '../theme/colors';
 import type { TaskStatus } from '../../domain/entities/task';
+import { useThemeStyles } from '../theme/ThemeProvider';
 
 export type StatusFilter = 'all' | TaskStatus;
 
 interface FilterBarProps {
+  children?: React.ReactNode;
   statusFilter: StatusFilter;
   onStatusChange: (status: StatusFilter) => void;
   categoryFilter: string;
@@ -25,6 +28,7 @@ interface FilterBarProps {
 }
 
 export function FilterBar({
+  children,
   statusFilter,
   onStatusChange,
   categoryFilter,
@@ -40,6 +44,7 @@ export function FilterBar({
   hasActiveFilters,
   totalResultsCount,
 }: FilterBarProps) {
+  const styles = useThemeStyles(baseStyles);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
 
   const statusOptions: { label: string; value: StatusFilter }[] = [
@@ -66,7 +71,7 @@ export function FilterBar({
 
   return (
     <View style={styles.container}>
-      <View style={styles.tabsRow}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow}>
         {statusOptions.map((opt) => {
           const isActive = statusFilter === opt.value;
           return (
@@ -83,17 +88,15 @@ export function FilterBar({
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
 
       <View style={styles.filterActionsRow}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll}>
+        <View style={styles.chipsScroll}>
           <Pressable
             style={[styles.chipButton, sortOrder === 'suggested' && styles.chipHighlighted]}
-            onPress={() => {
-              const currentIndex = sortOptions.findIndex((s) => s.value === sortOrder);
-              const nextIndex = (currentIndex + 1) % sortOptions.length;
-              onSortChange(sortOptions[nextIndex].value);
-            }}
+            accessibilityRole="button"
+            accessibilityLabel="Escolher ordenação"
+            onPress={() => setFilterModalOpen(true)}
           >
             <Text
               style={[
@@ -149,7 +152,7 @@ export function FilterBar({
               <Text style={styles.clearButtonText}>Limpar</Text>
             </Pressable>
           )}
-        </ScrollView>
+        </View>
       </View>
 
       {/* Filter Modal */}
@@ -163,11 +166,12 @@ export function FilterBar({
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Filtros e Visualização</Text>
-              <Pressable onPress={() => setFilterModalOpen(false)}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Fechar filtros" onPress={() => setFilterModalOpen(false)}>
                 <Text style={styles.modalClose}>✕</Text>
               </Pressable>
             </View>
 
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {/* Project Filter */}
             {projects.length > 0 && (
               <>
@@ -316,6 +320,9 @@ export function FilterBar({
               ))}
             </View>
 
+            <Text style={styles.filterSectionTitle}>Tags, pasta e datas</Text>
+            {children}
+            </ScrollView>
             <View style={styles.modalFooter}>
               {hasActiveFilters && (
                 <Pressable
@@ -332,7 +339,7 @@ export function FilterBar({
                 style={styles.modalApplyBtn}
                 onPress={() => setFilterModalOpen(false)}
               >
-                <Text style={styles.modalApplyText}>Aplicar Filtros</Text>
+                  <Text style={styles.modalApplyText}>Ver {totalResultsCount} {totalResultsCount === 1 ? 'ritual' : 'rituais'}</Text>
               </Pressable>
             </View>
           </View>
@@ -342,7 +349,7 @@ export function FilterBar({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: {
     marginBottom: 16,
   },
@@ -354,6 +361,8 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   tab: {
+    minHeight: 48,
+    justifyContent: 'center',
     paddingVertical: 9,
     marginRight: 18,
     ...Platform.select({ web: { cursor: 'pointer' as const } }),
@@ -376,20 +385,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   chipsScroll: {
+    flex: 1,
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
   },
   chipButton: {
-    backgroundColor: '#eee6d8',
+    minHeight: 48,
+    justifyContent: 'center',
+    backgroundColor: colors.line,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
     marginRight: 8,
+    marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#dfd4c1',
+    borderColor: colors.line,
     ...Platform.select({ web: { cursor: 'pointer' as const } }),
   },
   chipButtonText: {
-    fontSize: 11,
+    fontSize: 13,
     color: colors.ink,
     fontWeight: '700',
   },
@@ -418,11 +433,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   clearButton: {
+    minHeight: 48,
     backgroundColor: 'transparent',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
     justifyContent: 'center',
+    marginBottom: 8,
     ...Platform.select({ web: { cursor: 'pointer' as const } }),
   },
   clearButtonText: {
@@ -433,19 +450,19 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: colors.overlay,
-    justifyContent: 'center',
+    justifyContent: 'flex-end',
     alignItems: 'center',
-    padding: 18,
+    padding: 8,
   },
   modalCard: {
+    maxHeight: '96%',
     backgroundColor: colors.paper,
     borderRadius: 16,
     borderWidth: 1.5,
     borderColor: colors.gold,
     padding: 20,
     width: '100%',
-    maxWidth: 440,
+    maxWidth: 600,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -462,6 +479,10 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   modalClose: {
+    minWidth: 48,
+    minHeight: 48,
+    textAlign: 'center',
+    textAlignVertical: 'center',
     fontSize: 16,
     color: colors.ink,
     padding: 4,
@@ -483,6 +504,8 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   filterGridItem: {
+    minHeight: 48,
+    justifyContent: 'center',
     backgroundColor: colors.cardPaper,
     borderWidth: 1,
     borderColor: colors.line,
@@ -496,7 +519,7 @@ const styles = StyleSheet.create({
     borderColor: colors.plum,
   },
   filterGridItemText: {
-    fontSize: 11,
+    fontSize: 14,
     color: colors.ink,
     fontWeight: '600',
   },
@@ -515,6 +538,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   modalResetBtn: {
+    minHeight: 48,
+    justifyContent: 'center',
     paddingVertical: 8,
     paddingHorizontal: 12,
     ...Platform.select({ web: { cursor: 'pointer' as const } }),
@@ -525,6 +550,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   modalApplyBtn: {
+    minHeight: 48,
+    justifyContent: 'center',
     backgroundColor: colors.plum,
     paddingVertical: 10,
     paddingHorizontal: 18,

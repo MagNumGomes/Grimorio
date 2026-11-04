@@ -1,12 +1,17 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import { Task, TaskStatus } from '../../domain/entities/task';
 import { PrioritizedTask } from '../../domain/services/prioritization';
 import { formatDueDisplay, isTaskOverdue } from '../../shared/utils/dateUtils';
 import { colors } from '../theme/colors';
 import { PriorityScoreBadge } from './PriorityScoreBadge';
+import { useColors, useThemeStyles } from '../theme/ThemeProvider';
+import { FormattedNotes } from './ProductivityControls';
+import { AttachmentItem } from './AttachmentFields';
 
 interface TaskCardProps {
+  readOnly?: boolean;
+  onShare?: (task: Task) => void;
   projectName?: string;
   onToggleSubtask?: (id: string, subId: string) => void;
   onMove?: (id: string, status: TaskStatus) => void;
@@ -22,6 +27,7 @@ interface TaskCardProps {
 }
 
 export function TaskCard({
+  readOnly = false, onShare,
   projectName,
   onToggleSubtask,
   onMove,
@@ -35,7 +41,12 @@ export function TaskCard({
   onDelete,
   isArchiveView = false,
 }: TaskCardProps) {
+  const styles = useThemeStyles(baseStyles);
+  const colors = useColors();
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [attachmentsOpen, setAttachmentsOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
   const isDone = task.status === 'done';
   const overdue = !isDone && isTaskOverdue(task.dueDate, task.dueTime);
   const dueDisplay = formatDueDisplay(task.dueDate, task.dueTime);
@@ -63,17 +74,18 @@ export function TaskCard({
   };
 
   return (
-    <View style={[styles.card, isDone && styles.cardDone]}>
+    <View style={[styles.card, overdue && styles.cardOverdue, isDone && styles.cardDone]}>
       <View style={styles.mainRow}>
         {!isArchiveView && (
           <Pressable
-            style={[styles.checkbox, isDone && styles.checkboxDone]}
+            style={styles.checkTarget}
             onPress={() => onToggleStatus(task.id)}
+            disabled={readOnly}
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: isDone }}
+            accessibilityState={{ checked: isDone, disabled: readOnly }}
             accessibilityLabel={`Marcar ${task.title} como ${isDone ? 'pendente' : 'concluída'}`}
           >
-            {isDone && <Text style={styles.checkmark}>✓</Text>}
+            <View style={[styles.checkbox, isDone && styles.checkboxDone]}>{isDone && <Text style={styles.checkmark}>✓</Text>}</View>
           </Pressable>
         )}
 
@@ -92,6 +104,7 @@ export function TaskCard({
 
           {/* Metadata Chips */}
           <View style={styles.metaChips}>
+            {task.status === 'in_progress' && <View style={styles.chip}><Text style={styles.chipText}>Em andamento</Text></View>}
             <View style={styles.chip}>
               <Text style={styles.chipText}>{task.category}</Text>
             </View>
@@ -112,14 +125,18 @@ export function TaskCard({
             </View>
           </View>
 
-          {projectName && <Text style={styles.description}>◈ {projectName}</Text>}
+          {!!projectName && <Text style={styles.description}>◈ {projectName}</Text>}
+          {!!task.folder && <Text style={styles.description}>Pasta: {task.folder}</Text>}
+          {!!task.recurrence && <Text style={styles.description}>↻ Recorrente {task.skipped ? '· ocorrência pulada' : ''}</Text>}
+          <View style={styles.metaChips}>{task.tags?.map(tag => <View key={tag.name} style={[styles.chip, { borderWidth: 2, borderColor: tag.color, backgroundColor: colors.cardPaper }]}><Text style={styles.chipText}>{tag.name}</Text></View>)}</View>
+          {!!(task.notes || task.comments) && <><Pressable accessibilityRole="button" onPress={() => setNotesOpen(!notesOpen)}><Text style={styles.actionText}>{notesOpen ? '− Ocultar notas' : '+ Notas e comentários'}</Text></Pressable>{notesOpen && <View><FormattedNotes value={task.notes ?? ''} /><Text style={styles.description}>{task.comments}</Text></View>}</>}
           {task.subtasks.length > 0 && (
             <View>
               <Pressable accessibilityRole="button" accessibilityLabel={`Subtarefas de ${task.title}`} onPress={() => setExpanded(!expanded)}>
                 <Text style={styles.actionText}>{expanded ? '−' : '+'} {task.subtasks.filter(s => s.completed).length} de {task.subtasks.length} subtarefas</Text>
               </Pressable>
               {expanded && task.subtasks.map(s => (
-                <Pressable key={s.id} accessibilityRole="checkbox" accessibilityState={{ checked: s.completed }} accessibilityLabel={s.title} disabled={isArchiveView} onPress={() => onToggleSubtask?.(task.id, s.id)} style={styles.actionButton}>
+                <Pressable key={s.id} accessibilityRole="checkbox" accessibilityState={{ checked: s.completed }} accessibilityLabel={s.title} disabled={isArchiveView || readOnly} onPress={() => onToggleSubtask?.(task.id, s.id)} style={styles.actionButton}>
                   <Text style={styles.description}>{s.completed ? '✓' : '○'} {s.title}</Text>
                 </Pressable>
               ))}
@@ -132,7 +149,8 @@ export function TaskCard({
         </View>
       </View>
 
-      {!isArchiveView && onMove && (
+      {!!task.attachments?.length && <View><Pressable accessibilityRole="button" onPress={() => setAttachmentsOpen(!attachmentsOpen)}><Text style={styles.actionText}>{attachmentsOpen ? '−' : '+'} Anexos ({task.attachments.length})</Text></Pressable>{attachmentsOpen && task.attachments.map(a => <AttachmentItem key={a.id} attachment={a} />)}</View>}
+      {!isArchiveView && !readOnly && onMove && actionsOpen && (
         <View style={styles.metaChips}>
           {task.status !== 'todo' && <Pressable accessibilityRole="button" onPress={() => onMove(task.id, 'todo')}><Text style={styles.actionText}>‹ A Fazer</Text></Pressable>}
           {task.status !== 'in_progress' && <Pressable accessibilityRole="button" onPress={() => onMove(task.id, 'in_progress')}><Text style={styles.actionText}>{isDone ? '↺ Reabrir' : 'Iniciar ›'}</Text></Pressable>}
@@ -140,7 +158,7 @@ export function TaskCard({
         </View>
       )}
       {/* Action Footer */}
-      <View style={styles.actionFooter}>
+      {(isArchiveView || !readOnly) && <View style={styles.actionFooter}>
         {isArchiveView ? (
           <View style={styles.archiveActions}>
             {onRestore && (
@@ -166,6 +184,7 @@ export function TaskCard({
           </View>
         ) : (
           <View style={styles.normalActions}>
+            {onMove && !isDone && <Pressable accessibilityRole="button" style={styles.actionButton} onPress={() => onMove(task.id, task.status === 'todo' ? 'in_progress' : 'done')}><Text style={[styles.actionText, { color: colors.ink }]}>{task.status === 'todo' ? '▷ Iniciar' : '✓ Concluir'}</Text></Pressable>}
             {onEdit && (
               <Pressable
                 style={styles.actionButton}
@@ -176,7 +195,9 @@ export function TaskCard({
                 <Text style={styles.actionText}>✎ Editar</Text>
               </Pressable>
             )}
-            {onArchive && (
+            {(onArchive || onShare || onMove) && <Pressable accessibilityRole="button" accessibilityLabel={`Mais ações para ${task.title}`} accessibilityState={{ expanded: actionsOpen }} style={styles.actionButton} onPress={() => setActionsOpen(!actionsOpen)}><Text style={styles.actionText}>{actionsOpen ? '− Menos' : '··· Mais'}</Text></Pressable>}
+            {actionsOpen && onShare && <Pressable accessibilityRole="button" accessibilityLabel={`Compartilhar ${task.title}`} style={styles.actionButton} onPress={() => onShare(task)}><Text style={styles.actionText}>↗ Compartilhar</Text></Pressable>}
+            {actionsOpen && onArchive && (
               <Pressable
                 style={styles.actionButton}
                 onPress={() => onArchive(task.id)}
@@ -188,18 +209,18 @@ export function TaskCard({
             )}
           </View>
         )}
-      </View>
+      </View>}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   card: {
     backgroundColor: colors.cardPaper,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 12,
-    padding: 14,
+    borderRadius: 18,
+    padding: 16,
     marginBottom: 12,
     shadowColor: colors.ink,
     shadowOffset: { width: 0, height: 1 },
@@ -208,24 +229,24 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   cardDone: {
-    opacity: 0.72,
     backgroundColor: '#f3ede1',
   },
+  cardOverdue: { borderLeftWidth: 3, borderLeftColor: colors.crimson },
+  checkTarget: { minWidth: 48, minHeight: 48, alignItems: 'flex-start', justifyContent: 'flex-start', paddingTop: 2 },
   mainRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
   },
   checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 28,
+    height: 28,
+    borderRadius: 10,
     borderWidth: 1.8,
     borderColor: colors.muted,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
     marginTop: 2,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.paper,
     ...Platform.select({ web: { cursor: 'pointer' as const } }),
   },
   checkboxDone: {
@@ -247,9 +268,9 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.ink,
-    fontSize: 15,
+    fontSize: 17,
     fontWeight: '700',
-    lineHeight: 20,
+    lineHeight: 24,
     flex: 1,
   },
   titleDone: {
@@ -258,8 +279,8 @@ const styles = StyleSheet.create({
   },
   description: {
     color: colors.ink,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 14,
+    lineHeight: 20,
     marginTop: 4,
     opacity: 0.85,
   },
@@ -279,7 +300,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   chipText: {
-    fontSize: 10,
+    fontSize: 12,
     color: colors.ink,
     fontWeight: '600',
   },
@@ -329,25 +350,33 @@ const styles = StyleSheet.create({
   },
   normalActions: {
     flexDirection: 'row',
-    gap: 16,
+    flexWrap: 'wrap',
+    gap: 8,
   },
   archiveActions: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     gap: 16,
   },
   actionButton: {
+    minHeight: 48,
+    minWidth: 48,
+    justifyContent: 'center',
     paddingVertical: 2,
     paddingHorizontal: 6,
     ...Platform.select({ web: { cursor: 'pointer' as const } }),
   },
   actionText: {
-    fontSize: 11,
+    minHeight: 48,
+    textAlignVertical: 'center',
+    paddingVertical: 14,
+    fontSize: 13,
     color: colors.muted,
     fontWeight: '600',
   },
   deleteButton: {},
   deleteText: {
-    fontSize: 11,
+    fontSize: 14,
     color: colors.crimson,
     fontWeight: '600',
   },

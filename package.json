@@ -3,12 +3,34 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@noble/ciphers": "^2.4.0",
+    "@noble/hashes": "^2.4.0",
     "@react-native-async-storage/async-storage": "~2.2.0",
-    "expo": "~57.0.26",
+    "@react-native-community/datetimepicker": "9.1.0",
+    "@react-native-community/netinfo": "12.0.1",
+    "expo": "~57.0.31",
+    "expo-asset": "~57.0.20",
+    "expo-audio": "~57.0.5",
+    "expo-calendar": "~57.0.6",
+    "expo-crypto": "~57.0.4",
+    "expo-document-picker": "~57.0.3",
+    "expo-file-system": "~57.0.7",
+    "expo-keep-awake": "~57.0.2",
+    "expo-linking": "~57.0.13",
+    "expo-location": "~57.0.22",
+    "expo-navigation-bar": "~57.0.3",
+    "expo-notifications": "~57.0.24",
+    "expo-secure-store": "~57.0.4",
+    "expo-sharing": "~57.0.24",
+    "expo-speech-recognition": "^57.1.1",
     "expo-status-bar": "~57.0.1",
+    "expo-system-ui": "~57.0.4",
+    "expo-task-manager": "~57.0.21",
+    "nodemailer": "^10.1.7",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.3",
+    "react-native-safe-area-context": "~5.7.0",
     "react-native-web": "^0.21.2"
   },
   "devDependencies": {
@@ -18,6 +40,8 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "server": "node server/server.mjs",
+    "test:server": "node --test tests/server/*.test.mjs",
     "icons": "node scripts/generate-icons.cjs",
     "android:prebuild": "expo prebuild --platform android --no-install",
     "android:apk": "powershell -ExecutionPolicy Bypass -File scripts/build-apk.ps1",
@@ -25,12 +49,18 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web --localhost",
-    "test:e2e": "playwright test",
+    "check": "npm run typecheck && npm test && npm run test:server && npm run test:tooling",
+    "test:tooling": "node --test tests/tooling/*.test.cjs",
+    "audit": "npm audit --audit-level=high",
     "typecheck": "tsc --noEmit && tsc -p tests/tsconfig.json",
     "test": "node --import ./scripts/register-ts.js --experimental-strip-types --test tests/domain/*.test.ts tests/infrastructure/*.test.ts"
   },
   "private": true,
   "overrides": {
+    "node-forge": "https://codeload.github.com/digitalbazaar/forge/tar.gz/ceba34402e329f0365134f23fe19898756527d65",
+    "@expo/cli": {
+      "zod": "4.6.7"
+    },
     "xcode": {
       "uuid": "^11.1.1"
     }

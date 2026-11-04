@@ -2,10 +2,11 @@
   "expo": {
     "name": "Grimório",
     "slug": "grimorio-app",
+    "scheme": "grimorio",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true
     },
@@ -18,10 +19,22 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-asset",
+      "@react-native-community/datetimepicker",
+      "expo-secure-store",
+      "expo-notifications",
+      ["expo-audio", { "microphonePermission": "Permita que o Grimório grave suas notas de voz." }],
+      "expo-sharing",
+      ["expo-speech-recognition", { "microphonePermission": "Permita ditar tarefas no Grimório.", "speechRecognitionPermission": "Permita transcrever sua fala para revisar e criar tarefas." }],
+      ["expo-location", { "isAndroidBackgroundLocationEnabled": true, "locationAlwaysAndWhenInUsePermission": "Permita que o Grimório avise ao chegar aos locais dos seus rituais." }],
+      ["expo-calendar", { "calendarPermission": "Permita consultar sua agenda para sugerir horários livres." }]
+    ]
   }
 }

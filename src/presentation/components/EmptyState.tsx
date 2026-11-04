@@ -1,6 +1,6 @@
-import React from 'react';
 import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import { colors } from '../theme/colors';
+import { useThemeStyles } from '../theme/ThemeProvider';
 
 interface EmptyStateProps {
   type: 'no-tasks' | 'filtered-empty' | 'no-completed' | 'no-archived';
@@ -8,6 +8,7 @@ interface EmptyStateProps {
 }
 
 export function EmptyState({ type, onAction }: EmptyStateProps) {
+  const styles = useThemeStyles(baseStyles);
   let glyph = '◌';
   let title = 'Nenhum ritual encontrado';
   let message = 'Tente ajustar os critérios de busca.';
@@ -59,7 +60,7 @@ export function EmptyState({ type, onAction }: EmptyStateProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: {
     alignItems: 'center',
     justifyContent: 'center',

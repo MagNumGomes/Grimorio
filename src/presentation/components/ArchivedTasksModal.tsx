@@ -1,17 +1,18 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   Pressable,
-  Modal,
   ScrollView,
   Platform,
 } from 'react-native';
+import { MobileModal as Modal } from './MobileModal';
 import { Task } from '../../domain/entities/task';
 import { colors } from '../theme/colors';
 import { TaskCard } from './TaskCard';
 import { EmptyState } from './EmptyState';
+import { useColors, useThemeStyles } from '../theme/ThemeProvider';
 
 interface ArchivedTasksModalProps {
   visible: boolean;
@@ -28,6 +29,8 @@ export function ArchivedTasksModal({
   onRestore,
   onDelete,
 }: ArchivedTasksModalProps) {
+  const styles = useThemeStyles(baseStyles);
+  const colors = useColors();
   const [error, setError] = useState<string | null>(null);
   const perform = async (action: () => Promise<void>) => {
     setError(null);
@@ -36,7 +39,6 @@ export function ArchivedTasksModal({
   return (
     <Modal
       visible={visible}
-      transparent
       animationType="slide"
       onRequestClose={onClose}
     >
@@ -49,7 +51,7 @@ export function ArchivedTasksModal({
                 Arquivo Sagrado ({archivedTasks.length})
               </Text>
             </View>
-            <Pressable onPress={onClose} style={styles.closePressable}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Fechar arquivo" onPress={onClose} style={styles.closePressable}>
               <Text style={styles.closeIcon}>✕</Text>
             </Pressable>
           </View>
@@ -88,19 +90,19 @@ export function ArchivedTasksModal({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: colors.overlay,
+    backgroundColor: colors.paper,
     justifyContent: 'flex-end',
   },
   sheetContainer: {
+    flex: 1,
     backgroundColor: colors.paper,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 22,
-    maxHeight: '85%',
-    borderWidth: 1.5,
+    borderWidth: 0,
     borderBottomWidth: 0,
     borderColor: colors.gold,
   },
@@ -129,8 +131,8 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   closePressable: {
-    width: 32,
-    height: 32,
+    width: 48,
+    height: 48,
     borderRadius: 16,
     backgroundColor: colors.line,
     justifyContent: 'center',
@@ -143,7 +145,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   scrollArea: {
-    maxHeight: 460,
+    flex: 1,
   },
   sheetFooter: {
     paddingTop: 14,

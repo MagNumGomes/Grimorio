@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Modal, Platform } from 'react-native';
+import { useState } from 'react';
+import { View, Text, StyleSheet, Pressable, ScrollView, Platform } from 'react-native';
+import { MobileModal as Modal } from './MobileModal';
 import { PrioritizedTask } from '../../domain/services/prioritization';
 import { colors } from '../theme/colors';
+import { useThemeStyles } from '../theme/ThemeProvider';
 
 interface PriorityScoreBadgeProps {
   prioritizedTask: PrioritizedTask;
@@ -9,6 +11,7 @@ interface PriorityScoreBadgeProps {
 }
 
 export function PriorityScoreBadge({ prioritizedTask, rank }: PriorityScoreBadgeProps) {
+  const styles = useThemeStyles(baseStyles);
   const [modalVisible, setModalVisible] = useState(false);
   const { score, factors, summaryReason, task } = prioritizedTask;
 
@@ -38,7 +41,7 @@ export function PriorityScoreBadge({ prioritizedTask, rank }: PriorityScoreBadge
         onRequestClose={() => setModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+          <ScrollView style={[styles.modalCard, { maxHeight: '95%', flexGrow: 0 }]}>
             <View style={styles.modalHeader}>
               <View style={styles.modalIconWrap}>
                 <Text style={styles.modalIcon}>✦</Text>
@@ -72,7 +75,7 @@ export function PriorityScoreBadge({ prioritizedTask, rank }: PriorityScoreBadge
 
             <View style={styles.disclaimerBox}>
               <Text style={styles.disclaimerText}>
-                ◈ Esta pontuação é uma sugestão calculada a partir de prazo, prioridade e esforço estimado.
+                ◈ Esta pontuação considera prazo, importância, esforço, energia e contexto quando disponíveis.
                 A priorização é um auxílio determinístico; a decisão do que realizar cabe a você.
               </Text>
             </View>
@@ -83,15 +86,16 @@ export function PriorityScoreBadge({ prioritizedTask, rank }: PriorityScoreBadge
             >
               <Text style={styles.closeButtonText}>Compreendi</Text>
             </Pressable>
-          </View>
+          </ScrollView>
         </View>
       </Modal>
     </>
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#fbf5ea',
@@ -142,7 +146,6 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: colors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,

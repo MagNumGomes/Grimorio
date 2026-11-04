@@ -1,15 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import {
   View,
   Text,
   TextInput,
   StyleSheet,
   Pressable,
-  Modal,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { MobileModal as Modal } from './MobileModal';
+import { FormSection } from './FormSection';
+import { DateTimeField } from './DateTimeField';
 import {
   Task,
   TaskPriority,
@@ -18,7 +20,15 @@ import {
   UpdateTaskDTO,
   Project,
   SubtaskInput,
+  TaskDetails,
 } from '../../domain/entities/task';
+import type { Goal } from '../../domain/entities/productivity';
+import { TaskDetailsFields } from './TaskDetailsFields';
+import { Action } from './ProductivityControls';
+import { useColors, useThemeStyles } from '../theme/ThemeProvider';
+import { AttachmentFields } from './AttachmentFields';
+import { Field } from './ProductivityControls';
+import type { Attachment } from '../../domain/entities/capture';
 import {
   VALID_PRIORITIES,
   VALID_CATEGORIES,
@@ -32,6 +42,12 @@ import {
 import { colors } from '../theme/colors';
 
 interface TaskFormModalProps {
+  initialValues?: CreateTaskDTO;
+  shared?: boolean;
+  goals?: Goal[];
+  history?: Task[];
+  onSaveTemplate?: (task: Task) => Promise<void>;
+  onSkip?: (task: Task) => Promise<void>;
   projects?: Project[];
   initialProjectId?: string;
   visible: boolean;
@@ -43,6 +59,8 @@ interface TaskFormModalProps {
 const EFFORT_PRESETS = [15, 30, 45, 60, 90, 120];
 
 export function TaskFormModal({
+  initialValues, shared = false,
+  goals = [], history = [], onSaveTemplate, onSkip,
   projects = [],
   initialProjectId,
   visible,
@@ -50,7 +68,12 @@ export function TaskFormModal({
   onClose,
   onSubmit,
 }: TaskFormModalProps) {
+  const styles = useThemeStyles(baseStyles);
+  const colors = useColors();
+  const [details, setDetails] = useState<TaskDetails>(() => taskToEdit ? { notes: taskToEdit.notes, comments: taskToEdit.comments, tags: taskToEdit.tags, energy: taskToEdit.energy, context: taskToEdit.context, important: taskToEdit.important, urgent: taskToEdit.urgent, folder: taskToEdit.folder, projectIds: taskToEdit.projectIds, recurrence: taskToEdit.recurrence, reminderMinutes: taskToEdit.reminderMinutes, locationReminder: taskToEdit.locationReminder, actualMinutes: taskToEdit.actualMinutes, difficulty: taskToEdit.difficulty, goalId: taskToEdit.goalId } : {});
   const isEditing = Boolean(taskToEdit);
+  const [attachments, setAttachments] = useState<Attachment[]>(taskToEdit?.attachments ?? initialValues?.attachments ?? []);
+  const [captureBusy, setCaptureBusy] = useState(false);
 
   const [title, setTitle] = useState('');
   const [projectId, setProjectId] = useState<string | null>(null);
@@ -70,8 +93,10 @@ export function TaskFormModal({
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    setAttachments(taskToEdit?.attachments ?? initialValues?.attachments ?? []);
+    setDetails(taskToEdit ? { notes: taskToEdit.notes, comments: taskToEdit.comments, tags: taskToEdit.tags, energy: taskToEdit.energy, context: taskToEdit.context, important: taskToEdit.important, urgent: taskToEdit.urgent, folder: taskToEdit.folder, projectIds: taskToEdit.projectIds, recurrence: taskToEdit.recurrence, reminderMinutes: taskToEdit.reminderMinutes, locationReminder: taskToEdit.locationReminder, actualMinutes: taskToEdit.actualMinutes, difficulty: taskToEdit.difficulty, goalId: taskToEdit.goalId } : {});
     setProjectId(taskToEdit?.projectId ?? initialProjectId ?? null);
-    setSubtasks(taskToEdit?.subtasks.map(s => ({ ...s })) ?? []);
+    setSubtasks(taskToEdit?.subtasks.map(s => ({ ...s })) ?? initialValues?.subtasks ?? []);
     setSubtaskTitle('');
     if (taskToEdit) {
       setTitle(taskToEdit.title);
@@ -89,19 +114,19 @@ export function TaskFormModal({
         setCustomEffort(String(taskToEdit.estimatedMinutes));
       }
     } else {
-      setTitle('');
-      setDescription('');
-      setDueDate(getTodayDateString());
-      setDueTime('18:00');
-      setPriority('Média');
-      setCategory('Estudos');
-      setEstimatedMinutes(30);
+      setTitle(initialValues?.title ?? '');
+      setDescription(initialValues?.description ?? '');
+      setDueDate(initialValues?.dueDate ?? getTodayDateString());
+      setDueTime(initialValues?.dueTime ?? '18:00');
+      setPriority(initialValues?.priority ?? 'Média');
+      setCategory(initialValues?.category ?? 'Estudos');
+      setEstimatedMinutes(initialValues?.estimatedMinutes ?? 30);
       setIsCustomEffort(false);
       setCustomEffort('');
     }
     setErrors({});
     setGeneralError(null);
-  }, [taskToEdit, visible, initialProjectId]);
+  }, [taskToEdit, visible, initialProjectId, initialValues]);
 
   const setQuickDate = (daysAhead: number | null) => {
     if (daysAhead === null) {
@@ -152,10 +177,13 @@ export function TaskFormModal({
 
   const handleSubmit = async () => {
     setGeneralError(null);
+    if (captureBusy) { setGeneralError('Finalize a gravação ou o anexo antes de salvar.'); return; }
 
     const minutes = isCustomEffort ? parseInt(customEffort, 10) : estimatedMinutes;
 
     const payload: CreateTaskDTO | UpdateTaskDTO = {
+      ...details,
+      attachments,
       title: title.trim(),
       description: description.trim(),
       dueDate: dueDate.trim(),
@@ -173,7 +201,7 @@ export function TaskFormModal({
 
     if (!validation.isValid) {
       setErrors(validation.errors);
-      setGeneralError('Por favor, corrija os campos indicados antes de salvar.');
+      setGeneralError(Object.values(validation.errors).join('\n'));
       return;
     }
 
@@ -192,7 +220,6 @@ export function TaskFormModal({
   return (
     <Modal
       visible={visible}
-      transparent
       animationType="slide"
       onRequestClose={onClose}
     >
@@ -205,13 +232,13 @@ export function TaskFormModal({
             <View style={styles.sheetHeader}>
               <View>
                 <Text style={styles.sheetEyebrow}>
-                  {isEditing ? 'REVISÃO DO GRIMÓRIO' : 'NOVA INSCRIÇÃO ARCANA'}
+                  {isEditing ? 'SEU GRIMÓRIO' : 'UM NOVO PASSO'}
                 </Text>
                 <Text style={styles.sheetTitle}>
-                  {isEditing ? 'Editar Ritual' : 'Inscrever Novo Ritual'}
+                  {isEditing ? 'Editar ritual' : 'Novo ritual'}
                 </Text>
               </View>
-              <Pressable onPress={onClose} style={styles.closePressable}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Fechar formulário" disabled={submitting} onPress={onClose} style={styles.closePressable}>
                 <Text style={styles.closeIcon}>✕</Text>
               </Pressable>
             </View>
@@ -222,7 +249,7 @@ export function TaskFormModal({
               </View>
             ) : null}
 
-            <ScrollView
+            {visible && <ScrollView
               style={styles.formScroll}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
@@ -244,7 +271,8 @@ export function TaskFormModal({
                       });
                     }
                   }}
-                  placeholder="Ex.: Decifrar pergaminho de alquimia"
+                  accessibilityLabel="Título do ritual"
+                  placeholder="O que você quer realizar?"
                   placeholderTextColor={colors.muted}
                   maxLength={120}
                 />
@@ -253,6 +281,7 @@ export function TaskFormModal({
                 ) : null}
               </View>
 
+              <FormSection title="Descrição" description="Detalhes e anotações sobre o ritual" initiallyOpen={!!taskToEdit?.description || !!initialValues?.description}>
               <View style={styles.fieldGroup}>
                 <Text style={styles.label}>Descrição ou Anotações (opcional)</Text>
                 <TextInput
@@ -269,6 +298,7 @@ export function TaskFormModal({
                   <Text style={styles.fieldErrorText}>{errors.description}</Text>
                 ) : null}
               </View>
+              </FormSection>
 
               <View style={styles.fieldGroup}>
                 <Text style={styles.label}>
@@ -280,6 +310,8 @@ export function TaskFormModal({
                     return (
                       <Pressable
                         key={p}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: isSelected }}
                         style={[
                           styles.priorityPill,
                           isSelected && styles.priorityPillActive,
@@ -316,6 +348,8 @@ export function TaskFormModal({
                     return (
                       <Pressable
                         key={cat}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: isSelected }}
                         style={[
                           styles.categoryPill,
                           isSelected && styles.categoryPillActive,
@@ -372,11 +406,10 @@ export function TaskFormModal({
 
                 <View style={styles.dateTimeRow}>
                   <View style={styles.dateCol}>
-                    <Text style={styles.subLabel}>Data (AAAA-MM-DD)</Text>
-                    <TextInput
-                      style={[styles.input, errors.dueDate && styles.inputError]}
+                    <Text style={styles.subLabel}>Data</Text>
+                    <DateTimeField label="Data do prazo"
                       value={dueDate}
-                      onChangeText={(val) => {
+                      onChange={(val) => {
                         setDueDate(val);
                         if (errors.dueDate) {
                           setErrors((prev) => {
@@ -386,9 +419,6 @@ export function TaskFormModal({
                           });
                         }
                       }}
-                      placeholder="2026-09-30"
-                      placeholderTextColor={colors.muted}
-                      maxLength={10}
                     />
                     {errors.dueDate ? (
                       <Text style={styles.fieldErrorText}>{errors.dueDate}</Text>
@@ -396,11 +426,10 @@ export function TaskFormModal({
                   </View>
 
                   <View style={styles.timeCol}>
-                    <Text style={styles.subLabel}>Horário (HH:MM)</Text>
-                    <TextInput
-                      style={[styles.input, errors.dueTime && styles.inputError]}
+                    <Text style={styles.subLabel}>Horário</Text>
+                    <DateTimeField label="Horário do prazo" mode="time"
                       value={dueTime}
-                      onChangeText={(val) => {
+                      onChange={(val) => {
                         setDueTime(val);
                         if (errors.dueTime) {
                           setErrors((prev) => {
@@ -410,9 +439,6 @@ export function TaskFormModal({
                           });
                         }
                       }}
-                      placeholder="18:00"
-                      placeholderTextColor={colors.muted}
-                      maxLength={5}
                     />
                     {errors.dueTime ? (
                       <Text style={styles.fieldErrorText}>{errors.dueTime}</Text>
@@ -421,6 +447,7 @@ export function TaskFormModal({
                 </View>
               </View>
 
+              <FormSection title="Projeto e checklist" description={`${subtasks.length} passos · organize o caminho até a conclusão`} initiallyOpen={!!initialValues?.subtasks?.length}>
               <View style={styles.fieldGroup}>
                 <Text style={styles.label}>Projeto</Text>
                 <View style={styles.effortRow}>
@@ -435,15 +462,17 @@ export function TaskFormModal({
                 <Text style={styles.label}>Checklist</Text>
                 {subtasks.map((subtask, index) => (
                   <View key={subtask.id ?? `new-${index}`} style={styles.dateTimeRow}>
-                    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: !!subtask.completed }} accessibilityLabel={`Concluir ${subtask.title}`} onPress={() => setSubtasks(items => items.map((s, i) => i === index ? { ...s, completed: !s.completed } : s))}><Text style={styles.label}>{subtask.completed ? '✓' : '○'}</Text></Pressable>
+                    <Pressable style={styles.smallControl} accessibilityRole="checkbox" accessibilityState={{ checked: !!subtask.completed }} accessibilityLabel={`Concluir ${subtask.title}`} onPress={() => setSubtasks(items => items.map((s, i) => i === index ? { ...s, completed: !s.completed } : s))}><Text style={styles.label}>{subtask.completed ? '✓' : '○'}</Text></Pressable>
                     <TextInput accessibilityLabel={`Título da subtarefa ${index + 1}`} style={[styles.input, { flex: 1 }]} maxLength={120} value={subtask.title} onChangeText={value => setSubtasks(items => items.map((s, i) => i === index ? { ...s, title: value } : s))} />
-                    <Pressable accessibilityRole="button" accessibilityLabel={`Remover ${subtask.title}`} onPress={() => setSubtasks(items => items.filter((_, i) => i !== index))}><Text style={styles.label}>×</Text></Pressable>
+                    <Pressable style={styles.smallControl} accessibilityRole="button" accessibilityLabel={`Remover ${subtask.title}`} onPress={() => setSubtasks(items => items.filter((_, i) => i !== index))}><Text style={styles.label}>×</Text></Pressable>
                   </View>
                 ))}
                 <TextInput accessibilityLabel="Nova subtarefa" placeholder="Nova subtarefa" placeholderTextColor={colors.muted} value={subtaskTitle} maxLength={120} style={styles.input} onChangeText={setSubtaskTitle} />
-                <Pressable accessibilityRole="button" disabled={!subtaskTitle.trim()} onPress={() => { setSubtasks(items => [...items, { title: subtaskTitle.trim(), completed: false }]); setSubtaskTitle(''); }}><Text style={styles.label}>+ Adicionar subtarefa</Text></Pressable>
+                <Pressable style={{ minHeight: 48, justifyContent: 'center' }} accessibilityRole="button" disabled={!subtaskTitle.trim()} onPress={() => { setSubtasks(items => [...items, { title: subtaskTitle.trim(), completed: false }]); setSubtaskTitle(''); }}><Text style={styles.label}>+ Adicionar subtarefa</Text></Pressable>
                 {errors.subtasks && <Text style={styles.fieldErrorText}>{errors.subtasks}</Text>}
               </View>
+              </FormSection>
+              <FormSection title="Tempo estimado" description={`${estimatedMinutes} minutos planejados`}>
               <View style={styles.fieldGroup}>
                 <Text style={styles.label}>
                   Esforço Estimado (minutos) <Text style={styles.requiredMark}>*</Text>
@@ -504,27 +533,34 @@ export function TaskFormModal({
                   <Text style={styles.fieldErrorText}>{errors.estimatedMinutes}</Text>
                 ) : null}
               </View>
-            </ScrollView>
+              </FormSection>
+              {shared ? <Field label="Notas compartilhadas" multiline value={details.notes ?? ''} onChange={notes => setDetails(previous => ({ ...previous, notes }))} /> : <TaskDetailsFields key={`${taskToEdit?.id ?? 'new'}:${visible}`} value={details} onChange={setDetails} dueDate={dueDate} projects={projects} goals={goals} history={history} task={{ ...taskToEdit, ...details, id: taskToEdit?.id ?? 'draft', title, description, dueDate, dueTime, estimatedMinutes, priority, category, status: taskToEdit?.status ?? 'todo', archived: false, createdAt: taskToEdit?.createdAt ?? new Date().toISOString(), updatedAt: new Date().toISOString(), subtasks: taskToEdit?.subtasks ?? [] }} />}
+              <FormSection title="Arquivos e notas de voz" description={captureBusy ? 'Gravação ou importação em andamento' : `${attachments.length} anexos · imagens, documentos e áudio`} initiallyOpen={!!attachments.length}>
+                <AttachmentFields attachments={attachments} onChange={setAttachments} onBusyChange={setCaptureBusy} />
+              </FormSection>
+              {taskToEdit && onSaveTemplate && <Action label="Salvar versão gravada como modelo" onPress={() => { void onSaveTemplate(taskToEdit).then(() => setGeneralError('Modelo salvo.')).catch(e => setGeneralError(e.message)); }} />}
+              {taskToEdit?.recurrence && taskToEdit.status !== 'done' && onSkip && <Action label="Pular esta ocorrência" onPress={() => { void onSkip(taskToEdit).then(onClose).catch(e => setGeneralError(e.message)); }} />}
+            </ScrollView>}
 
             <View style={styles.sheetActions}>
               <Pressable
                 onPress={onClose}
                 style={styles.cancelBtn}
-                disabled={submitting}
+                disabled={submitting || captureBusy}
               >
                 <Text style={styles.cancelBtnText}>Cancelar</Text>
               </Pressable>
               <Pressable
                 onPress={handleSubmit}
                 style={[styles.submitBtn, submitting && styles.submitBtnDisabled]}
-                disabled={submitting}
+                disabled={submitting || captureBusy}
               >
                 <Text style={styles.submitBtnText}>
                   {submitting
-                    ? 'Consagrando...'
+                    ? 'Salvando…'
                     : isEditing
-                    ? 'Salvar Alterações ✦'
-                    : 'Consagrar Ritual ✦'}
+                    ? 'Salvar alterações'
+                    : 'Criar ritual'}
                 </Text>
               </Pressable>
             </View>
@@ -535,24 +571,19 @@ export function TaskFormModal({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
+  smallControl: { minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center' },
   keyboardContainer: {
     flex: 1,
   },
   overlay: {
     flex: 1,
-    backgroundColor: colors.overlay,
-    justifyContent: 'flex-end',
+    backgroundColor: colors.paper,
   },
   sheetContainer: {
+    flex: 1,
     backgroundColor: colors.paper,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 22,
-    maxHeight: '90%',
-    borderWidth: 1.5,
-    borderBottomWidth: 0,
-    borderColor: colors.gold,
+    padding: 16,
   },
   sheetHeader: {
     flexDirection: 'row',
@@ -573,8 +604,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   closePressable: {
-    width: 32,
-    height: 32,
+    width: 48,
+    height: 48,
     borderRadius: 16,
     backgroundColor: colors.line,
     justifyContent: 'center',
@@ -600,19 +631,19 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   formScroll: {
-    maxHeight: 460,
+    flex: 1,
   },
   fieldGroup: {
     marginBottom: 16,
   },
   label: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
     color: colors.ink,
     marginBottom: 6,
   },
   subLabel: {
-    fontSize: 10,
+    fontSize: 13,
     color: colors.muted,
     marginBottom: 4,
     fontWeight: '600',
@@ -621,13 +652,14 @@ const styles = StyleSheet.create({
     color: colors.crimson,
   },
   input: {
+    minHeight: 48,
     backgroundColor: colors.cardPaper,
     borderWidth: 1,
     borderColor: colors.line,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontSize: 14,
+    fontSize: 16,
     color: colors.ink,
   },
   inputMultiline: {
@@ -649,6 +681,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   priorityPill: {
+    minHeight: 48,
+    justifyContent: 'center',
     flex: 1,
     paddingVertical: 10,
     borderRadius: 8,
@@ -675,7 +709,7 @@ const styles = StyleSheet.create({
     borderColor: colors.sageDark,
   },
   priorityPillText: {
-    fontSize: 12,
+    fontSize: 14,
     color: colors.muted,
     fontWeight: '700',
   },
@@ -687,6 +721,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   categoryPill: {
+    minHeight: 48,
+    justifyContent: 'center',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 20,
@@ -701,7 +737,7 @@ const styles = StyleSheet.create({
     borderColor: colors.plum,
   },
   categoryPillText: {
-    fontSize: 12,
+    fontSize: 14,
     color: colors.ink,
     fontWeight: '600',
   },
@@ -716,6 +752,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   quickDateChip: {
+    minHeight: 48,
+    justifyContent: 'center',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6,
@@ -726,7 +764,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.gold,
   },
   quickDateChipText: {
-    fontSize: 11,
+    fontSize: 13,
     color: colors.ink,
     fontWeight: '600',
   },
@@ -750,6 +788,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   effortPill: {
+    minHeight: 48,
+    justifyContent: 'center',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 8,
@@ -763,7 +803,7 @@ const styles = StyleSheet.create({
     borderColor: colors.plum,
   },
   effortPillText: {
-    fontSize: 12,
+    fontSize: 14,
     color: colors.ink,
     fontWeight: '600',
   },
@@ -791,6 +831,8 @@ const styles = StyleSheet.create({
     borderTopColor: colors.line,
   },
   cancelBtn: {
+    minHeight: 48,
+    justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 10,
     marginRight: 12,
@@ -802,6 +844,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   submitBtn: {
+    minHeight: 48,
+    justifyContent: 'center',
     backgroundColor: colors.plum,
     borderRadius: 8,
     paddingHorizontal: 18,

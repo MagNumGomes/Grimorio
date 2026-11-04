@@ -1,4 +1,5 @@
 import type { CreateProjectDTO, CreateTaskDTO, UpdateTaskDTO, TaskPriority, TaskCategory } from '../entities/task';
+import { validateAttachments } from './attachmentValidation';
 
 export interface ValidationResult { isValid: boolean; errors: Record<string, string> }
 export const VALID_PRIORITIES: TaskPriority[] = ['Alta', 'Média', 'Baixa'];
@@ -31,6 +32,7 @@ export function validateCreateProjectInput(input: Partial<CreateProjectDTO>): Va
 
 function validateTask(input: Partial<CreateTaskDTO | UpdateTaskDTO>, creating: boolean): ValidationResult {
   const errors: Record<string, string> = {};
+  if (input.attachments !== undefined) { const error = validateAttachments(input.attachments); if (error) errors.attachments = error; }
   if ((creating || input.title !== undefined) && !text(input.title, 120, true)) errors.title = 'O título do ritual é obrigatório e deve ter até 120 caracteres.';
   if (!text(input.description, 500)) errors.description = 'A descrição deve ter até 500 caracteres.';
   if (input.dueDate !== undefined && (typeof input.dueDate !== 'string' || (input.dueDate !== '' && !isValidDateFormat(input.dueDate.trim())))) errors.dueDate = 'Data inválida. Use AAAA-MM-DD.';
@@ -41,6 +43,29 @@ function validateTask(input: Partial<CreateTaskDTO | UpdateTaskDTO>, creating: b
   if (input.status !== undefined && !VALID_STATUSES.includes(input.status)) errors.status = 'Status inválido.';
   if (input.projectId !== undefined && input.projectId !== null && !text(input.projectId, 120, true)) errors.projectId = 'Projeto inválido.';
   if ('archived' in input && typeof input.archived !== 'boolean') errors.archived = 'Arquivamento inválido.';
+  if (!text(input.notes, 20000) || !text(input.comments, 10000)) errors.notes = 'Notas: até 20000 caracteres; comentários: até 10000.';
+  if (!text(input.folder, 60) || !text(input.context, 60)) errors.context = 'Pasta e contexto: até 60 caracteres.';
+  if (input.energy !== undefined && !['low', 'medium', 'high'].includes(input.energy)) errors.energy = 'Energia inválida.';
+  for (const key of ['important', 'urgent', 'skipped'] as const) if (input[key] !== undefined && typeof input[key] !== 'boolean') errors[key] = 'Valor booleano inválido.';
+  if (input.actualMinutes !== undefined && (!Number.isFinite(input.actualMinutes) || input.actualMinutes < 0 || input.actualMinutes > 1000000)) errors.actualMinutes = 'Tempo real inválido.';
+  if (input.difficulty !== undefined && (!Number.isInteger(input.difficulty) || input.difficulty < 1 || input.difficulty > 5)) errors.difficulty = 'Dificuldade: de 1 a 5.';
+  if (input.tags !== undefined && (!Array.isArray(input.tags) || input.tags.length > 30 || input.tags.some(t => !t || !text(t.name, 30, true) || typeof t.color !== 'string' || !/^#[\da-f]{6}$/i.test(t.color)))) errors.tags = 'Use até 30 tags com nome e cor hexadecimal.';
+  if (Array.isArray(input.tags) && !errors.tags && new Set(input.tags.map(t => t.name)).size !== input.tags.length) errors.tags = 'As tags devem ter nomes distintos.';
+  if (input.projectIds !== undefined && (!Array.isArray(input.projectIds) || input.projectIds.length > 100 || input.projectIds.some(p => !text(p, 120, true)) || new Set(input.projectIds).size !== input.projectIds.length)) errors.projectIds = 'Projetos inválidos ou duplicados.';
+  if (input.goalId != null && !text(input.goalId, 120, true)) errors.goalId = 'Meta inválida.';
+  if (input.reminderMinutes !== undefined && (!Array.isArray(input.reminderMinutes) || input.reminderMinutes.length > 10 || input.reminderMinutes.some(n => !Number.isInteger(n) || n < 0 || n > 525600) || new Set(input.reminderMinutes).size !== input.reminderMinutes.length)) errors.reminderMinutes = 'Use até 10 alertas distintos em minutos antes do prazo.';
+  if (input.reminderMinutes?.length && (creating || input.dueDate !== undefined) && !input.dueDate) errors.dueDate = 'Defina um prazo para configurar os alertas.';
+  if (input.locationReminder != null) {
+    const l = input.locationReminder;
+    if (!Number.isFinite(l.latitude) || Math.abs(l.latitude) > 90 || !Number.isFinite(l.longitude) || Math.abs(l.longitude) > 180 || !Number.isFinite(l.radius) || l.radius < 100 || l.radius > 10000 || !text(l.label, 120, true)) errors.locationReminder = 'Local inválido; raio entre 100 e 10000 metros.';
+  }
+  if (input.occurrenceDate !== undefined && !isValidDateFormat(input.occurrenceDate)) errors.occurrenceDate = 'Data da ocorrência inválida.';
+  if (input.seriesId !== undefined && !text(input.seriesId, 120, true)) errors.seriesId = 'Série inválida.';
+  if (input.recurrence != null) {
+    const r = input.recurrence;
+    if (!['daily', 'weekly', 'monthly', 'yearly', 'custom'].includes(r.frequency) || !Number.isInteger(r.interval) || r.interval < 1 || r.interval > 365 || !isValidDateFormat(r.anchorDate) || (r.until !== undefined && (!isValidDateFormat(r.until) || r.until < r.anchorDate)) || !Array.isArray(r.excludedDates) || r.excludedDates.length > 366 || r.excludedDates.some(d => !isValidDateFormat(d))) errors.recurrence = 'Recorrência inválida: confira intervalo, início, fim e exceções.';
+    if (creating && !input.dueDate) errors.dueDate = 'Uma tarefa recorrente precisa de prazo.';
+  }
   if (input.subtasks !== undefined) {
     if (!Array.isArray(input.subtasks) || input.subtasks.length > 200 || input.subtasks.some(s =>
       !s || !text(s.title, 120, true) || (s.completed !== undefined && typeof s.completed !== 'boolean') || (s.id !== undefined && !text(s.id, 120, true))

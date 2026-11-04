@@ -1,18 +1,19 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   View,
   Text,
   TextInput,
   StyleSheet,
   Pressable,
-  Modal,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { MobileModal as Modal } from './MobileModal';
 import type { CreateProjectDTO } from '../../domain/entities/task';
 import { validateCreateProjectInput } from '../../domain/services/taskValidation';
 import { colors } from '../theme/colors';
+import { useColors, useThemeStyles } from '../theme/ThemeProvider';
 
 interface ProjectModalProps {
   visible: boolean;
@@ -32,6 +33,8 @@ const COLOR_PRESETS = [
 const ICON_PRESETS = ['◈', '✦', '☷', '◉', '☾', '★', '⚑', '✧'];
 
 export function ProjectModal({ visible, onClose, onSubmit }: ProjectModalProps) {
+  const styles = useThemeStyles(baseStyles);
+  const colors = useColors();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [folder, setFolder] = useState('');
@@ -84,7 +87,7 @@ export function ProjectModal({ visible, onClose, onSubmit }: ProjectModalProps) 
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose}>
+    <Modal visible={visible} animationType="slide" onRequestClose={handleClose}>
       <KeyboardAvoidingView
         style={styles.overlay}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -95,12 +98,12 @@ export function ProjectModal({ visible, onClose, onSubmit }: ProjectModalProps) 
               <Text style={styles.sheetEyebrow}>ORGANIZAÇÃO POR OBJETIVOS</Text>
               <Text style={styles.sheetTitle}>Novo Projeto</Text>
             </View>
-            <Pressable onPress={handleClose} style={styles.closePressable}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Fechar projeto" onPress={handleClose} style={styles.closePressable}>
               <Text style={styles.closeIcon}>✕</Text>
             </Pressable>
           </View>
 
-          <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.scrollArea} showsVerticalScrollIndicator={false}>
             {errors.form && (
               <View style={styles.errorBox}>
                 <Text style={styles.errorBoxText}>{errors.form}</Text>
@@ -222,19 +225,18 @@ export function ProjectModal({ visible, onClose, onSubmit }: ProjectModalProps) 
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: colors.overlay,
-    justifyContent: 'flex-end',
+    backgroundColor: colors.paper,
   },
   sheetContainer: {
+    flex: 1,
     backgroundColor: colors.paper,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 22,
-    maxHeight: '90%',
-    borderWidth: 1.5,
+    borderWidth: 0,
     borderBottomWidth: 0,
     borderColor: colors.gold,
   },
@@ -257,8 +259,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   closePressable: {
-    width: 32,
-    height: 32,
+    width: 48,
+    height: 48,
     borderRadius: 16,
     backgroundColor: colors.line,
     justifyContent: 'center',
@@ -271,13 +273,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   scrollArea: {
-    maxHeight: 460,
+    flex: 1,
   },
   fieldGroup: {
     marginBottom: 16,
   },
   label: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
     color: colors.ink,
     marginBottom: 6,
@@ -286,13 +288,14 @@ const styles = StyleSheet.create({
     color: colors.crimson,
   },
   input: {
+    minHeight: 48,
     backgroundColor: colors.cardPaper,
     borderWidth: 1,
     borderColor: colors.line,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontSize: 13,
+    fontSize: 16,
     color: colors.ink,
   },
   inputError: {
@@ -327,8 +330,8 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   iconOption: {
-    width: 38,
-    height: 38,
+    width: 48,
+    height: 48,
     borderRadius: 8,
     backgroundColor: colors.cardPaper,
     borderWidth: 1,
@@ -354,8 +357,8 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   colorOption: {
-    width: 36,
-    height: 36,
+    width: 48,
+    height: 48,
     borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
@@ -381,6 +384,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   cancelBtn: {
+    minHeight: 48,
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 8,
@@ -393,6 +397,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   submitBtn: {
+    minHeight: 48,
+    justifyContent: 'center',
     backgroundColor: colors.plum,
     paddingVertical: 10,
     paddingHorizontal: 20,

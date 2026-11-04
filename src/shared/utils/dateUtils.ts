@@ -2,7 +2,7 @@ export function formatToDateString(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return `${String(year).padStart(4, '0')}-${month}-${day}`;
 }
 
 export function getTodayDateString(): string {
@@ -24,7 +24,10 @@ export function parseDateTime(dueDate?: string, dueTime?: string): Date | null {
     minutes = parseInt(m, 10);
   }
 
-  return new Date(year, month, day, hours, minutes, 0, 0);
+  const date = new Date(0);
+  date.setFullYear(year, month, day);
+  date.setHours(hours, minutes, 0, 0);
+  return date;
 }
 
 export function isTaskOverdue(dueDate?: string, dueTime?: string, referenceDate = new Date()): boolean {

@@ -1,10 +1,10 @@
 ![Banner do Grimório — organizador pessoal offline-first](assets/banner.svg)
 
-# 📖 Grimório
+# 📖 Grimório — Aplicativo para celular
 
 > **Um espaço pessoal para planejar, acompanhar e concluir o que importa — dos afazeres do dia a objetivos maiores.**
 
-O **Grimório** é um organizador pessoal para web e dispositivos móveis. Reúne tarefas, checklists, projetos e diferentes formas de acompanhar o progresso em uma experiência com identidade visual arcana. Seu desenvolvimento busca equilibrar organização cotidiana, foco, autonomia e uma experiência simples de usar.
+O **Grimório** é um **aplicativo mobile de organização pessoal para celulares Android**, desenvolvido com React Native e Expo e instalável por APK. Reúne tarefas, checklists, projetos e diferentes formas de acompanhar o progresso em uma experiência com identidade visual arcana. Seu desenvolvimento busca equilibrar organização cotidiana, foco, autonomia e uma experiência simples de usar. A versão web serve como preview auxiliar de desenvolvimento.
 
 ---
 
@@ -34,16 +34,24 @@ Os recursos abaixo descrevem a implementação atual, sem depender da divisão d
 - ☑️ **Checklists Dinâmicos:** Subtarefas em lista expansível por tarefa, com contadores de progresso imediatos e marcação individual.
 - ⎇ **Quadro Kanban:** Visualização dinâmica em três colunas (*A Fazer*, *Em Andamento*, *Concluído*), com contadores em tempo real, transições diretas nos cards e layout adaptativo (colunas no desktop/web e abas no mobile).
 - 📁 **Projetos e Pastas:** Agrupamento de tarefas por projeto e nome de pasta, com barra de progresso, cores e símbolos. Pastas são agrupamentos simples, não hierárquicos.
-- ⚖️ **Priorização & Ordenação:** Sugestão determinística que considera prazo, prioridade e esforço; a interface também permite ordenar por prazo, prioridade ou esforço. Não considera energia ou disponibilidade contextual.
+- ⚖️ **Priorização & Ordenação:** Sugestão determinística por prazo, importância, esforço, energia e contexto; também é possível ordenar por prazo, prioridade ou esforço.
 - ⌂ **Visão Hoje:** Resumo e filtro das tarefas com vencimento para o dia atual, incluindo seu estado de conclusão.
 - 📦 **Arquivo de Rituais:** Arquive tarefas pelos cards e use a tela de arquivo para restaurá-las ou excluí-las definitivamente.
-- 🛡️ **Persistência & Resiliência:** Um documento local `AsyncStorage` (`@grimorio_state_v2`), operações serializadas, validação em runtime e migração de dados legados (`v1`). Não equivale a criptografia nem sincroniza dados entre dispositivos.
+- 🛡️ **Persistência & Resiliência:** Um documento local `AsyncStorage` (`@grimorio_state_v2`), operações serializadas, validação em runtime e migração de dados legados (`v1`). O documento local não é criptografado; a criptografia se aplica à sincronização e aos backups remotos.
+- 🔁 **Rotinas:** Recorrência diária, semanal, mensal, anual ou por intervalo; exceções, reagendamento e salto de ocorrências.
+- ◷ **Foco e histórico:** Pomodoro, pausas, cronômetros persistentes, atividade paralela, tempo real, dificuldade, XP e insígnias.
+- 🏷️ **Organização ampliada:** Notas formatadas, tags coloridas, busca local, filtros por datas, matriz de Eisenhower, modelos, múltiplos projetos e metas hierárquicas.
+- 🎨 **Personalização:** Temas, modo noturno por horário, densidade e layout; sugestões sensíveis a energia e contexto.
+- ↶ **Desfazer/refazer:** Até 20 ações locais persistidas, incluindo conclusão, recorrência e exclusões.
+- ☁️ **Continuidade:** Servidor Node.js opcional para sincronização após reconexão, resolução de conflitos e backup diário criptografado. No Android, lembretes locais, push, agenda e geofences mediante configuração e permissões. Consulte [Sprint 2: uso e configuração](docs/SPRINT-2.md).
+- 🎙️ **Captura e anexos:** Imagens, PDF, planilhas, notas de voz, ditado em português e interpretação local de datas com sugestões de passos revisáveis.
+- ▦ **Calendário e colaboração:** Visões diária/semanal/mensal; listas compartilhadas por convite ou e-mail, permissões, conclusão por participantes, atualizações em tempo real, comentários e histórico. Consulte [US10 e US11 da Sprint 3](docs/SPRINT-3.md).
 
 ---
 
 ## 🧭 Product Backlog
 
-O backlog organiza a evolução do Grimório em histórias priorizadas e está limitado a três sprints. As estimativas são Story Points iniciais, não compromissos de entrega. As funcionalidades das Sprints 2 e 3 são planejadas e não devem ser entendidas como já implementadas.
+O backlog organiza a evolução do Grimório em três sprints. As estimativas são Story Points iniciais. A Sprint 2 e as duas primeiras histórias da Sprint 3 possuem implementação. Requisitos de implantação e limites de validação estão em [Sprint 2](docs/SPRINT-2.md) e [Sprint 3 — US10/US11](docs/SPRINT-3.md).
 
 | Rank | Prioridade | User Story | Estimativa | Sprint |
 | :---: | :---: | :--- | :---: | :---: |
@@ -75,7 +83,7 @@ O backlog organiza a evolução do Grimório em histórias priorizadas e está l
 | 26 | Baixa | Como usuário, desejo apresentar minhas tarefas em formato de slides, para conduzir reuniões de planejamento. | 5 | 3 |
 | 27 | Média | Como usuário, desejo mover cartões Kanban por arrastar e soltar, para atualizar o estado das tarefas diretamente no quadro. | 3 | 3 |
 
-**Total planejado:** 260 Story Points em 27 histórias — Sprint 1: 26 pts (US01–US04); Sprint 2: 120 pts; Sprint 3: 114 pts. As estimativas das Sprints 2 e 3 devem ser validadas individualmente; priorize histórias se o volume exceder o que uma pessoa consegue entregar. As histórias US01–US04 estão implementadas; US08 está parcialmente implementada; as demais são planejadas. O [Product Backlog detalhado](docs/PRODUCT-BACKLOG.md) contém critérios de aceitação, estado e referências técnicas.
+**Total estimado:** 260 Story Points em 27 histórias — Sprint 1: 26 pts; Sprint 2: 120 pts; Sprint 3: 114 pts. As histórias dos ranks 1–18 possuem implementação; nuvem, SMTP e integrações Android dependem de configuração e validação no ambiente de destino. O [Product Backlog detalhado](docs/PRODUCT-BACKLOG.md) contém critérios, estado e referências técnicas.
 
 ---
 
@@ -89,7 +97,7 @@ O backlog organiza a evolução do Grimório em histórias priorizadas e está l
 
 | Camada | Tecnologia | Finalidade |
 | :--- | :--- | :--- |
-| **Ecossistema Mobile** | **Expo ~57.0.26** & **React Native 0.86.3** | Framework unificado e tooling para desenvolvimento mobile |
+| **Ecossistema Mobile** | **Expo ~57.0.31** & **React Native 0.86.3** | Framework unificado e tooling para desenvolvimento mobile |
 | **Execução Web** | **React 19** & **React Native Web** | Preview rápido e responsivo no navegador durante o desenvolvimento |
 | **Linguagem** | **TypeScript ~6.0.3** | Tipagem estática para aplicação e testes |
 | **Armazenamento** | **AsyncStorage ~2.2.0** | Persistência local offline-first |
@@ -103,7 +111,7 @@ O backlog organiza a evolução do Grimório em histórias priorizadas e está l
 
 ### 1. Pré-requisitos
 
-- **Node.js** (versão 22 ou superior, necessária para o runner de testes usado pelo projeto)
+- **Node.js 22.13+ (22 LTS) ou 24.3+ (24 LTS)**, compatível com o React Native e o runner de testes usado pelo projeto
 - **npm** (incluso com o Node)
 - *(Opcional para compilar o APK nativo)*: JDK 17 e Android Studio com Android SDK configurados.
 
@@ -127,14 +135,7 @@ npm run icons
 
 ### 3. Como Executar
 
-#### Opção A: No Navegador (Web - Preview Rápido)
-
-```bash
-npm run web
-```
-Acesse [http://localhost:8081](http://localhost:8081) para testar a interface de forma imediata.
-
-#### Opção B: No Emulador Android ou Dispositivo Físico
+#### Opção A: No Emulador Android ou Dispositivo Físico
 
 ```bash
 # Iniciar o servidor Metro do Expo
@@ -144,7 +145,11 @@ npm run start
 npm run android
 ```
 
-#### Opção C: Gerar o APK Instalável (Android)
+O reconhecimento de voz e os demais módulos nativos exigem um build próprio; use `npm run android`. Novas dependências nativas também exigem recompilar o aplicativo.
+
+O Metro inicia em `localhost`. Para usar um celular por USB, habilite a depuração USB e execute `adb reverse tcp:8081 tcp:8081`. Para conectar pela mesma rede Wi-Fi, inicie com `npx expo start --lan`.
+
+#### Opção B: Gerar o APK Instalável (Android)
 
 ```bash
 npm run android:apk
@@ -164,15 +169,43 @@ adb install -r builds/grimorio-1.0.0-preview.apk
 
 ---
 
+#### Preview auxiliar no navegador
+
+`npm run web` abre o preview em `http://localhost:8081`. O aceite do produto é feito no Android.
+
 ### 4. Como Usar o Aplicativo
 
-- **Criar Tarefas (Rituais):** Toque em `+ Ritual`, preencha título, descrição, categoria, esforço estimado, prioridade e data/horário de vencimento.
+- **Criar Tarefas (Rituais):** Toque em `+ Novo ritual` na barra inferior. Defina título, categoria, prioridade e prazo usando os seletores nativos. Expanda as seções para checklist, tempo, recorrência e anexos; salvar fica sempre no rodapé.
 - **Checklists & Subtarefas:** Inclua itens no formulário da tarefa e expanda o checklist no card para marcá-los. Os itens têm um nível, sem hierarquia recursiva.
-- **Quadro Kanban:** Alterne para a aba `⎇ Kanban` para gerenciar o fluxo com botões de transição direta (`[Iniciar ›]`, `[‹ A Fazer]`, `[Concluir ✓]`, `[↺ Reabrir]`).
-- **Projetos e Metas:** Toque em `+ Projeto` para criar projetos agrupados por pastas. Vincule rituais para acompanhar a barra de progresso visual.
+- **Quadro Kanban:** Em Rituais, selecione `Quadro`. Use Iniciar/Concluir nos cards e `Mais` para outras transições, compartilhamento e arquivamento.
+- **Projetos e Metas:** Abra `Projetos` na navegação inferior e toque em `+ Novo projeto`. Vincule rituais para acompanhar a barra de progresso visual.
 - **Foco Diário:** Use a aba `⌂ Hoje` para ver o resumo e as tarefas com prazo para o dia, concluídas ou não.
-- **Sugestão de Prioridades:** A ordenação sugerida considera prazo, prioridade e esforço. A barra também permite ordenar por prazo, prioridade ou esforço.
-- **Arquivo & Histórico:** Abra o menu de arquivadas para restaurar rituais antigos ou excluí-los em definitivo.
+- **Sugestão de Prioridades:** A ordenação sugerida considera prazo, importância, esforço, energia e contexto. Ajuste sua energia/contexto em Preferências ou altere a ordenação pela barra.
+- **Arquivo & Histórico:** Abra `Mais → Arquivo` para restaurar rituais antigos ou excluí-los em definitivo. O histórico de tempo fica em `Foco → Histórico`.
+- **Sprint 2:** Abra `◷ Foco` para Pomodoro, histórico de tempo, modelos, metas, temas e nuvem. O formulário reúne recorrência, lembretes, notas e tags; Rituais oferece Matriz e o menu Mais contém desfazer/refazer.
+- **Captura e colaboração:** Use `✦ Capturar` para propor uma tarefa por voz/texto; adicione arquivos/áudio no formulário. Abra `Agenda` para navegar pelos prazos e `Mais → Listas compartilhadas e convites` para colaborar. Configuração e limites em [Sprint 3](docs/SPRINT-3.md).
+
+---
+
+### 5. Como Verificar e Testar
+
+```bash
+# Tipagem e testes de domínio, persistência, servidor e segurança das dependências
+npm run check
+
+# Auditoria das dependências (falha em alertas altos ou críticos)
+npm run audit
+
+# Compatibilidade das dependências e configuração Expo
+npx expo-doctor
+
+# Gerar o bundle Android de produção
+npx expo export --platform android --output-dir dist/android-check
+```
+
+Os testes automatizados não substituem a validação no celular: voz, notificações, GPS, agenda e integrações de nuvem/SMTP precisam ser exercitados com permissões e serviços configurados. Os testes do servidor iniciam instâncias locais temporárias, sem exigir um servidor de produção.
+
+As correções de dependências, incluindo a revisão temporária fixada do `node-forge`, estão documentadas em [Segurança das dependências](docs/DEPENDENCY-SECURITY.md).
 
 ---
 
@@ -181,4 +214,7 @@ adb install -r builds/grimorio-1.0.0-preview.apk
 Para conhecer a direção do produto e como a implementação atual está organizada:
 
 - 📋 [**Product Backlog**](docs/PRODUCT-BACKLOG.md) — Objetivos, prioridades, estado e escopo das histórias.
+- 📱 [**Revisão das sprints e UI Android**](docs/REVISAO-SPRINTS-MOBILE.md) — Parecer por história, evidências, melhorias e pendências de homologação.
 - 🏛️ [**Guia de Arquitetura**](docs/ARCHITECTURE.md) — Organização da aplicação, domínios, persistência local e validação.
+- ◷ [**Sprint 2: uso e configuração**](docs/SPRINT-2.md) — Recursos, servidor de sincronização, backup, Android e verificações.
+- 🎙️ [**Sprint 3 — US10 e US11**](docs/SPRINT-3.md) — Anexos, voz, calendário, colaboração, SMTP e verificações.

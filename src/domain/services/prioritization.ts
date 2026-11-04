@@ -1,8 +1,11 @@
 import type { Task } from '../entities/task';
 import { parseDateTime } from '../../shared/utils/dateUtils';
+import { inferEnergy } from './productivity';
+
+export interface PriorityContext { energy?: 'auto' | 'low' | 'medium' | 'high'; context?: string; history?: Task[] }
 
 export interface ScoreFactor {
-  key: 'urgency' | 'importance' | 'effort';
+  key: 'urgency' | 'importance' | 'effort' | 'energy' | 'context';
   title: string;
   points: number;
   maxPoints: number;
@@ -219,14 +222,25 @@ function buildSummaryReason(urgency: ScoreFactor, importance: ScoreFactor, effor
   return parts.join(' · ');
 }
 
-export function calculatePriorityScore(task: Task, referenceDate = new Date()): PrioritizedTask {
+export function calculatePriorityScore(task: Task, referenceDate = new Date(), context?: PriorityContext): PrioritizedTask {
   const urgency = calculateUrgencyFactor(task, referenceDate);
   const importance = calculateImportanceFactor(task);
   const effort = calculateEffortFactor(task);
 
-  const totalScore = urgency.points + importance.points + effort.points;
+  if (task.important) importance.points = importance.maxPoints;
+  if (task.urgent) urgency.points = urgency.maxPoints;
+  let totalScore = urgency.points + importance.points + effort.points;
   const factors = [urgency, importance, effort];
   const summaryReason = buildSummaryReason(urgency, importance, effort);
+  if (context) {
+    const energy = !context.energy || context.energy === 'auto' ? inferEnergy(context.history ?? [], referenceDate) : context.energy;
+    const levels = { low: 1, medium: 2, high: 3 };
+    const energyPoints = levels[task.energy ?? 'medium'] <= levels[energy] ? 15 : 0;
+    const contextPoints = !task.context || !context.context || task.context.toLowerCase() === context.context.toLowerCase() ? 10 : 0;
+    factors.forEach(f => { f.points *= 0.75; f.maxPoints *= 0.75; });
+    factors.push({ key: 'energy', title: 'Energia', points: energyPoints, maxPoints: 15, explanation: `Energia atual: ${energy}; tarefa: ${task.energy ?? 'medium'}` }, { key: 'context', title: 'Contexto', points: contextPoints, maxPoints: 10, explanation: contextPoints ? 'Contexto compatível' : `Requer: ${task.context}` });
+    totalScore = Math.round(totalScore * 0.75 + energyPoints + contextPoints);
+  }
 
   return {
     task,
@@ -236,8 +250,8 @@ export function calculatePriorityScore(task: Task, referenceDate = new Date()): 
   };
 }
 
-export function suggestTaskOrder(tasks: Task[], referenceDate = new Date()): PrioritizedTask[] {
-  const scored = tasks.map((task) => calculatePriorityScore(task, referenceDate));
+export function suggestTaskOrder(tasks: Task[], referenceDate = new Date(), context?: PriorityContext): PrioritizedTask[] {
+  const scored = tasks.map((task) => calculatePriorityScore(task, referenceDate, context));
 
   return scored.sort((a, b) => {
     if (a.task.status !== 'done' && b.task.status === 'done') return -1;

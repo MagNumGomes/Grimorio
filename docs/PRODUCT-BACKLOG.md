@@ -51,7 +51,7 @@ As áreas acima descrevem o escopo global pretendido. A tabela de histórias dif
 
 **Total estimado:** 260 Story Points em 27 histórias, reduzidas de 41 por consolidação de requisitos relacionados.
 
-As histórias 1 a 4 estão implementadas. A história 8 é parcial: a sugestão atual considera prazo, prioridade e esforço, mas ainda não considera nível de energia. As histórias 5 a 7 e 9 a 27 permanecem planejadas. Estimativas e escopo futuro podem ser refinados.
+As histórias dos ranks 1 a 18 possuem implementação. A Sprint 2 acrescenta recursos locais e integrações configuráveis de nuvem/Android; as primeiras histórias da Sprint 3 acrescentam anexos, captura, calendário e colaboração. Implantação, SMTP e validação em dispositivo são etapas específicas do ambiente. Os ranks 19 a 27 permanecem planejados. Consulte [Sprint 2](SPRINT-2.md) e [Sprint 3 — US10/US11: uso, configuração e verificações](SPRINT-3.md).
 
 ## 3. Escopo implementado: planejamento e acompanhamento
 
@@ -101,14 +101,16 @@ Pastas são agrupamentos simples pelo campo `Project.folder`, informado na cria�
 
 ## 4. Sprints planejadas e histórias consolidadas
 
-O backlog foi reduzido de 41 para 27 histórias ao incorporar extensões e requisitos relacionados em histórias mais amplas, mantendo os critérios de aceitação. As histórias das Sprints 2 e 3 são planejadas, não recursos já disponíveis. A Sprint 1 e seu conteúdo permanecem inalterados.
+O backlog foi reduzido de 41 para 27 histórias ao incorporar extensões e requisitos relacionados. Os IDs abaixo são os IDs históricos anteriores à consolidação e diferem dos ranks da tabela. A Sprint 2 possui implementação descrita em [SPRINT-2.md](SPRINT-2.md); na Sprint 3, US10 e US11 possuem implementação e as demais histórias permanecem planejadas. A [revisão de requisitos e experiência Android](REVISAO-SPRINTS-MOBILE.md) registra evidências e pendências de homologação.
 
 ### Sprint 2: Rotina, continuidade e organização (120 pts, estimativa inicial)
+
+**Estado:** recursos locais implementados, backend e adaptadores Android incluídos. Sincronização em nuvem e push exigem configuração do proprietário; notificações, agenda, geofences e foco profundo precisam de permissões e validação em dispositivo. Os testes disponíveis e limites operacionais estão em [SPRINT-2.md](SPRINT-2.md).
 
 - **US05 (13 pts):** Como usuário, desejo configurar tarefas recorrentes, para automatizar atividades repetitivas. **Aceitação:** recorrência diária, semanal, mensal, anual ou a cada X dias; calcular a próxima ocorrência ao concluir com base no último prazo; permitir pular ou reagendar uma ocorrência sem alterar as demais.
 - **US06 (16 pts):** Como usuário, desejo trabalhar offline e sincronizar e fazer backup dos meus dados, para mantê-los disponíveis e protegidos. **Aceitação:** criar, editar e concluir tarefas offline; sincronizar automaticamente após reconexão e tratar conflitos; realizar backup diário na nuvem com dados criptografados.
 - **US07 (16 pts):** Como usuário, desejo receber lembretes oportunos e contextuais, para agir no momento adequado. **Aceitação:** configurar vários alertas por tarefa; receber notificações locais e push de prazo; sugerir horários com base na agenda e nos padrões de produtividade; permitir lembrete por localização com geofence e consentimento de acesso ao GPS.
-- **US08 (10 pts, parcial):** Como usuário, desejo receber sugestões de prioridade que considerem urgência, esforço, energia e contexto, para escolher tarefas viáveis. **Aceitação:** permitir indicar nível de energia por tarefa; considerar prazo, importância definida pelo usuário, esforço e contexto; inferir energia atual pelo horário e histórico; permitir ajustar a ordenação sugerida. A implementação atual ainda não considera energia.
+- **US08 (10 pts):** Como usuário, desejo receber sugestões de prioridade que considerem urgência, esforço, energia e contexto, para escolher tarefas viáveis. **Aceitação:** permitir indicar nível de energia por tarefa; considerar prazo, importância definida pelo usuário, esforço e contexto; inferir energia atual pelo horário e histórico; permitir ajustar a ordenação sugerida.
 - **US09 (13 pts):** Como usuário, desejo usar modos de foco com cronômetro Pomodoro e acompanhar meu progresso, para manter a concentração. **Aceitação:** exibir apenas as tarefas mais importantes do dia; incluir XP, níveis e medalhas; oferecer tela cheia e modo de foco profundo no Android, respeitando as opções do sistema; sugerir e registrar pausa de 10 minutos após 50 minutos de trabalho contínuo.
 - **US15 (8 pts):** Como usuário, desejo organizar e localizar tarefas, para priorizar e encontrar informações. **Aceitação:** notas com formatação básica; tags coloridas com filtros; classificação visual por urgência e importância (matriz de Eisenhower); busca local em título, descrição, notas e comentários; filtros por data de criação e vencimento.
 - **US16 (13 pts):** Como usuário, desejo consultar meu histórico e registrar o tempo e a dificuldade das tarefas e atividades paralelas, para compreender meus hábitos e melhorar minhas estimativas. **Aceitação:** registrar data/hora de conclusão e filtrar o histórico por período, categoria e prioridade; ao concluir, registrar dificuldade e tempo real; suportar cronômetro manual ou automático; registrar uma atividade de fundo independente (por exemplo, ouvir um podcast enquanto trabalha) e o tempo gasto nela; manter sessões inclusive em segundo plano e exibir diferença entre tempo estimado e real, precisão das estimativas e linha do tempo diária com alocação de tempo.
@@ -119,6 +121,8 @@ O backlog foi reduzido de 41 para 27 histórias ao incorporar extensões e requi
 - **US25 (5 pts):** Como usuário, desejo desfazer e refazer ações importantes, para corrigir enganos sem perder trabalho. **Aceitação:** oferecer undo/redo para ações principais, incluindo excluir ou concluir tarefas, com histórico consistente.
 
 ### Sprint 3: Planejamento, compartilhamento e portabilidade (114 pts, estimativa inicial)
+
+**Estado:** US10 e US11 implementadas (45 pts), com integrações de voz/SMTP e hospedagem configuráveis. Anexos ficam em armazenamento de arquivos com sincronização criptografada; a colaboração publica cópias em listas próprias com permissões aplicadas no servidor. Uso, decisões e limites de validação em [SPRINT-3.md](SPRINT-3.md). As demais histórias permanecem planejadas.
 
 - **US10 (24 pts):** Como usuário, desejo registrar informações junto às tarefas e criá-las por voz ou linguagem natural, para capturar trabalho com facilidade. **Aceitação:** anexar imagens, PDFs e planilhas; gravar e associar notas de voz; capturar fala pelo microfone e transcrevê-la; interpretar descrições como “apresentar relatório na sexta”, propor a data correta e sugerir subtarefas antes de salvar.
 - **US11 (21 pts):** Como usuário, desejo consultar tarefas em um calendário e compartilhá-las com permissões, para visualizar compromissos e colaborar quando necessário. **Aceitação:** calendário diário, semanal e mensal com lista de tarefas ao selecionar um dia; compartilhar tarefa/lista por convite ou e-mail; permitir visualização ou edição conforme permissão e conclusão por participantes; atualizar mudanças compartilhadas em tempo real; manter comentários e histórico de quem fez cada alteração.

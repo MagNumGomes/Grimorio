@@ -1,3 +1,5 @@
+import type { Attachment } from './capture';
+
 export type TaskPriority = 'Alta' | 'Média' | 'Baixa';
 
 export type TaskCategory =
@@ -25,6 +27,7 @@ export interface SubtaskInput {
 }
 
 export interface Project {
+  archived?: boolean;
   folder?: string;
   id: string;
   name: string;
@@ -35,7 +38,38 @@ export interface Project {
   updatedAt?: string;
 }
 
-export interface Task {
+export interface Recurrence {
+  frequency: 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom';
+  interval: number;
+  anchorDate: string;
+  until?: string;
+  excludedDates: string[];
+}
+export interface TaskTag { name: string; color: string }
+export interface LocationReminder { latitude: number; longitude: number; radius: number; label: string }
+export interface TaskDetails {
+  attachments?: Attachment[];
+  notes?: string;
+  comments?: string;
+  tags?: TaskTag[];
+  energy?: 'low' | 'medium' | 'high';
+  context?: string;
+  important?: boolean;
+  urgent?: boolean;
+  folder?: string;
+  projectIds?: string[];
+  recurrence?: Recurrence | null;
+  occurrenceDate?: string;
+  seriesId?: string;
+  skipped?: boolean;
+  reminderMinutes?: number[];
+  locationReminder?: LocationReminder | null;
+  actualMinutes?: number;
+  difficulty?: number;
+  goalId?: string | null;
+}
+
+export interface Task extends TaskDetails {
   id: string;
   title: string;
   description: string;
@@ -53,7 +87,7 @@ export interface Task {
   subtasks: Subtask[];
 }
 
-export interface CreateTaskDTO {
+export interface CreateTaskDTO extends TaskDetails {
   title: string;
   description?: string;
   dueDate?: string;
@@ -66,7 +100,7 @@ export interface CreateTaskDTO {
   subtasks?: SubtaskInput[];
 }
 
-export interface UpdateTaskDTO {
+export interface UpdateTaskDTO extends TaskDetails {
   title?: string;
   description?: string;
   dueDate?: string;
@@ -89,6 +123,13 @@ export interface CreateProjectDTO {
 }
 
 export interface TaskFilterOptions {
+  tag?: string;
+  folder?: string;
+  createdFrom?: string;
+  createdTo?: string;
+  dueFrom?: string;
+  dueTo?: string;
+  quadrant?: string;
   status?: 'all' | TaskStatus;
   projectId?: string;
   dueDate?: string;

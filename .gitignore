@@ -45,3 +45,5 @@ playwright-report/
 /ios
 /android
 builds/
+server-data/
+google-services.json

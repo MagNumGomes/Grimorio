@@ -17,6 +17,9 @@ export interface Subtask {
   id: string;
   title: string;
   completed: boolean;
+  status?: TaskStatus;
+  dueDate?: string;
+  parentId?: string;
   createdAt: string;
 }
 
@@ -24,6 +27,16 @@ export interface SubtaskInput {
   id?: string;
   title: string;
   completed?: boolean;
+  status?: TaskStatus;
+  dueDate?: string;
+  parentId?: string;
+}
+
+export interface TaskCommentEntry {
+  id: string;
+  author: string;
+  text: string;
+  createdAt: string;
 }
 
 export interface Project {
@@ -51,6 +64,7 @@ export interface TaskDetails {
   attachments?: Attachment[];
   notes?: string;
   comments?: string;
+  commentEntries?: TaskCommentEntry[];
   tags?: TaskTag[];
   energy?: 'low' | 'medium' | 'high';
   context?: string;
@@ -123,6 +137,7 @@ export interface CreateProjectDTO {
 }
 
 export interface TaskFilterOptions {
+  includeArchived?: boolean;
   tag?: string;
   folder?: string;
   createdFrom?: string;

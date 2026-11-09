@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View, Text } from 'react-native';
-import type { TaskDetails, Task, Project, Recurrence } from '../../domain/entities/task';
+import type { TaskDetails, Task, Project, Recurrence, TaskCommentEntry } from '../../domain/entities/task';
 import type { Goal } from '../../domain/entities/productivity';
 import { Action, Choices, Field, FormattedNotes } from './ProductivityControls';
 import { useColors } from '../theme/ThemeProvider';
@@ -13,10 +13,29 @@ export function TaskDetailsFields({ value, onChange, dueDate, projects, goals, t
   const [tags, setTags] = useState((value.tags ?? []).map(t => `${t.name}:${t.color}`).join(', '));
   const [reminders, setReminders] = useState((value.reminderMinutes ?? []).join(', '));
   const [exceptions, setExceptions] = useState(value.recurrence?.excludedDates.join(', ') ?? '');
+  const [newCommentText, setNewCommentText] = useState('');
+  const [commentAuthor, setCommentAuthor] = useState('Você');
   const [message, setMessage] = useState('');
   const set = (patch: Partial<TaskDetails>) => onChange({ ...value, ...patch });
   const rule = (patch: Partial<Recurrence>) => set({ recurrence: { frequency: 'daily', interval: 1, anchorDate: dueDate, excludedDates: [], ...value.recurrence, ...patch } });
   const run = async (operation: () => Promise<void>) => { try { await operation(); } catch (e) { setMessage(e instanceof Error ? e.message : 'Não foi possível concluir.'); } };
+  const addCommentEntry = () => {
+    const trimmed = newCommentText.trim();
+    if (!trimmed) return;
+    const entry: TaskCommentEntry = {
+      id: `comment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      author: commentAuthor.trim() || 'Você',
+      text: trimmed,
+      createdAt: new Date().toISOString(),
+    };
+    const commentEntries = [...(value.commentEntries ?? []), entry];
+    const comments = [
+      ...(value.comments ? [value.comments] : []),
+      `[${entry.author}] ${entry.text}`,
+    ].join('\n').slice(0, 10000);
+    set({ commentEntries, comments });
+    setNewCommentText('');
+  };
   return <View>
     <FormSection title="Organização e prioridade" description="Pastas, energia, contexto e matriz">
     <Field label="Pasta da tarefa" value={value.folder ?? ''} onChange={folder => set({ folder })} />
@@ -26,11 +45,21 @@ export function TaskDetailsFields({ value, onChange, dueDate, projects, goals, t
     <Field label="Contexto (ex.: casa, escritório)" value={value.context ?? ''} onChange={context => set({ context })} />
     <View style={{ flexDirection: 'row', gap: 8 }}><Action label="Urgente" selected={!!value.urgent} onPress={() => set({ urgent: !value.urgent })} /><Action label="Importante" selected={!!value.important} onPress={() => set({ important: !value.important })} /></View>
     </FormSection>
-    <FormSection title="Notas e tags" description="Formatação, marcadores e comentários">
+    <FormSection title="Notas e tags" description={`Formatação, marcadores e ${(value.commentEntries ?? []).length} comentários no histórico`}>
     <Field label="Tags (nome:#cor, separadas por vírgula)" value={tags} onChange={text => { setTags(text); set({ tags: text.split(',').map(s => s.trim()).filter(Boolean).map(s => { const [name, color = '#778b72'] = s.split(':'); return { name: name.trim(), color: color.trim() }; }) }); }} />
     <Field label="Notas formatadas (**negrito**, *itálico*, # título, - lista)" multiline value={value.notes ?? ''} onChange={notes => set({ notes })} />
     {!!value.notes && <FormattedNotes value={value.notes} />}
-    <Field label="Comentários" multiline value={value.comments ?? ''} onChange={comments => set({ comments })} />
+    <Field label="Comentários (resumo ou observações)" multiline value={value.comments ?? ''} onChange={comments => set({ comments })} />
+    <Text style={{ color: c.ink, fontWeight: '700', marginTop: 8, marginBottom: 6 }}>Histórico de discussões e atualizações</Text>
+    {(value.commentEntries ?? []).map(entry => (
+      <View key={entry.id} style={{ backgroundColor: c.cardPaper, borderColor: c.line, borderWidth: 1, borderRadius: 8, padding: 10, marginBottom: 6 }}>
+        <Text style={{ color: c.muted, fontSize: 11, fontWeight: '700' }}>{entry.author} · {new Date(entry.createdAt).toLocaleString()}</Text>
+        <Text style={{ color: c.ink, fontSize: 13, marginTop: 2 }}>{entry.text}</Text>
+      </View>
+    ))}
+    <Field label="Autor do comentário" value={commentAuthor} onChange={setCommentAuthor} />
+    <Field label="Novo comentário para o histórico" value={newCommentText} onChange={setNewCommentText} />
+    <Action label="+ Registrar comentário no histórico" disabled={!newCommentText.trim()} onPress={addCommentEntry} />
     </FormSection>
     <FormSection title="Repetição e lembretes" description={`${value.recurrence ? 'Ritual recorrente' : 'Sem repetição'} · ${value.reminderMinutes?.length ?? 0} alertas`}>
     <Choices label="Repetir" value={value.recurrence?.frequency ?? 'none'} options={ [['none', 'Não repetir'], ['daily', 'Diária'], ['weekly', 'Semanal'], ['monthly', 'Mensal'], ['yearly', 'Anual'], ['custom', 'A cada X dias']] } onChange={frequency => frequency === 'none' ? set({ recurrence: null }) : rule({ frequency })} />

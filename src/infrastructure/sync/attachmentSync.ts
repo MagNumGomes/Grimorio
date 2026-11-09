@@ -7,7 +7,7 @@ import { decryptDocument, encryptDocument } from './encryption';
 
 type Request = (path: string, init?: RequestInit) => Promise<Response>;
 export function snapshotAttachments(state: Snapshot): Attachment[] {
-  return [...new Map([...state.tasks.flatMap(t => t.attachments ?? []), ...state.templates.flatMap(t => t.task.attachments ?? [])].map(a => [a.id, a])).values()];
+  return [...new Map([...state.tasks.flatMap(t => t.attachments ?? []), ...(state.completionHistory ?? []).flatMap(r => r.task.attachments ?? []), ...state.templates.flatMap(t => t.task.attachments ?? [])].map(a => [a.id, a])).values()];
 }
 export async function syncAttachments(state: Snapshot, password: string, request: Request, upload = true) {
   const attachments = snapshotAttachments(state); if (!attachments.length) return;

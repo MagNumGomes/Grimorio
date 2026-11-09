@@ -1,4 +1,4 @@
-import type { Task } from '../entities/task';
+import type { Task, TaskCategory, TaskPriority, CreateTaskDTO } from '../entities/task';
 import type { Goal, TimeSession } from '../entities/productivity';
 import { formatToDateString, parseDateTime } from '../../shared/utils/dateUtils';
 
@@ -39,4 +39,105 @@ export function suggestReminderTime(task: Task, history: Task[], busy: BusySlot[
     if (start > reference.getTime() && end <= deadline && busy.every(s => end <= s.start || start >= s.end)) return date;
   }
   return undefined;
+}
+
+export interface EstimateRefinementResult {
+  suggestedMinutes: number;
+  sampleCount: number;
+  averageRatio: number;
+  averageDifficulty: number;
+  explanation: string;
+}
+
+export function refineEstimateFromHistory(
+  history: Task[],
+  category: TaskCategory,
+  priority: TaskPriority,
+  baseMinutes = 30
+): EstimateRefinementResult {
+  const measured = history.filter(
+    t => t.status === 'done' && !t.skipped && typeof t.actualMinutes === 'number' && t.actualMinutes > 0 && t.estimatedMinutes > 0
+  );
+  const exactMatches = measured.filter(t => t.category === category && t.priority === priority);
+  const categoryMatches = measured.filter(t => t.category === category);
+  const pool = exactMatches.length > 0 ? exactMatches : categoryMatches.length > 0 ? categoryMatches : measured;
+
+  if (pool.length === 0) {
+    return {
+      suggestedMinutes: Math.max(1, Math.min(1440, Math.round(baseMinutes))),
+      sampleCount: 0,
+      averageRatio: 1,
+      averageDifficulty: 3,
+      explanation: 'Sem histórico concluído suficiente; mantendo estimativa base.',
+    };
+  }
+
+  const ratios = pool.map(t => {
+    const rawRatio = t.actualMinutes! / t.estimatedMinutes;
+    const diffFactor = t.difficulty !== undefined ? 1 + (t.difficulty - 3) * 0.05 : 1;
+    return Math.max(0.25, Math.min(4, rawRatio * diffFactor));
+  });
+  const averageRatio = ratios.reduce((sum, r) => sum + r, 0) / ratios.length;
+  const averageDifficulty =
+    pool.reduce((sum, t) => sum + (t.difficulty ?? 3), 0) / pool.length;
+
+  const suggestedMinutes = Math.max(
+    1,
+    Math.min(1440, Math.round(baseMinutes * averageRatio))
+  );
+
+  const deltaPercent = Math.round((averageRatio - 1) * 100);
+  const direction =
+    deltaPercent > 0
+      ? `+${deltaPercent}% pelo histórico real`
+      : deltaPercent < 0
+      ? `${deltaPercent}% pelo histórico real`
+      : 'alinhada ao histórico';
+
+  return {
+    suggestedMinutes,
+    sampleCount: pool.length,
+    averageRatio: Math.round(averageRatio * 100) / 100,
+    averageDifficulty: Math.round(averageDifficulty * 10) / 10,
+    explanation: `Sugerido: ${suggestedMinutes} min (${direction}, ${pool.length} ${pool.length === 1 ? 'registro' : 'registros'}, dificuldade média ${averageDifficulty.toFixed(1)}/5).`,
+  };
+}
+
+export interface GoalBreakdownPlan {
+  childGoals: Array<Omit<Goal, 'id' | 'updatedAt'> & { tempKey: string; parentTempKey?: string }>;
+  dailyTasks: Array<CreateTaskDTO & { goalTempKey: string }>;
+}
+
+export function generateGoalBreakdownPlan(goal: Goal, referenceDate = formatToDateString(new Date())): GoalBreakdownPlan {
+  const parse = (value: string) => new Date(value + 'T12:00:00');
+  const start = parse(referenceDate), deadline = parse(goal.dueDate);
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(deadline.getTime()) || deadline < start) throw new Error('O plano precisa de um prazo a partir de hoje.');
+  if (!Number.isInteger(goal.target) || goal.target < 1 || goal.target > 366) throw new Error('O desdobramento automático aceita de 1 a 366 ações por plano.');
+  const days: string[] = [];
+  for (const date = new Date(start); date <= deadline; date.setDate(date.getDate() + 1)) {
+    days.push(formatToDateString(date));
+    if (days.length > 3660) throw new Error('Use um horizonte de até dez anos.');
+  }
+  const childGoals: GoalBreakdownPlan['childGoals'] = [];
+  const dailyTasks: GoalBreakdownPlan['dailyTasks'] = [];
+  const months = new Map<string, { dates: string[]; quarter: string }>();
+  for (let i = 0; i < goal.target; i++) {
+    const date = days[Math.min(days.length - 1, Math.floor((i + 0.5) * days.length / goal.target))];
+    const month = date.slice(0, 7), quarter = date.slice(0, 4) + '-Q' + Math.ceil(Number(date.slice(5, 7)) / 3);
+    const bucket = months.get(month) ?? { dates: [], quarter }; bucket.dates.push(date); months.set(month, bucket);
+    dailyTasks.push({ goalTempKey: goal.period === 'month' ? 'self' : month, title: (goal.title + ' · Ação ' + (i + 1) + '/' + goal.target).slice(0, 120), description: 'Etapa diária do plano: ' + goal.title + '. Edite o conteúdo para detalhar esta ação.', dueDate: date, priority: 'Média', category: 'Organização', estimatedMinutes: 30 });
+  }
+  const periodEnd = (month: string, quarter = false) => {
+    const year = Number(month.slice(0, 4)), number = Number(month.slice(5, 7));
+    const end = formatToDateString(new Date(year, quarter ? Math.ceil(number / 3) * 3 : number, 0, 12));
+    return end < goal.dueDate ? end : goal.dueDate;
+  };
+  if (goal.period === 'year' || goal.period === 'semester') {
+    for (const quarter of new Set([...months.values()].map(m => m.quarter))) {
+      const entries = [...months].filter(([, m]) => m.quarter === quarter);
+      childGoals.push({ tempKey: quarter, parentId: goal.id, title: (goal.title + ' · ' + quarter).slice(0, 120), period: 'quarter', target: entries.reduce((sum, [, m]) => sum + m.dates.length, 0), dueDate: periodEnd(entries.at(-1)![0], true) });
+    }
+  }
+  if (goal.period !== 'month') for (const [month, bucket] of months) childGoals.push({ tempKey: month, ...(goal.period === 'quarter' ? { parentId: goal.id } : { parentTempKey: bucket.quarter }), title: (goal.title + ' · ' + month).slice(0, 120), period: 'month', target: bucket.dates.length, dueDate: periodEnd(month) });
+  return { childGoals, dailyTasks };
 }

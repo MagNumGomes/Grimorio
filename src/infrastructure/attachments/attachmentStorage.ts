@@ -41,6 +41,22 @@ export async function importAttachmentUri(uri: string, name: string, mimeType?: 
   return attachmentRepository.add(`attachment-${Crypto.randomUUID()}`, name.replace(/[/\\\x00-\x1f]/g, '_').slice(0, 180), mimeType, bytes, durationSeconds);
 }
 export async function pickAttachments(): Promise<Attachment[]> {
+  if (Platform.OS === 'android') {
+    const picker = await import('@react-native-documents/picker');
+    try {
+      const assets = await picker.pick({ allowMultiSelection: true, type: ['image/*', 'application/pdf', 'text/csv', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.oasis.opendocument.spreadsheet', 'audio/*'] });
+      if (assets.length > 20 || assets.some(a => a.size && a.size > MAX_ATTACHMENT_BYTES)) throw new Error('Selecione até 20 arquivos, com até 5 MB cada.');
+      const result: Attachment[] = [];
+      for (const asset of assets) {
+        const name = (asset.name ?? 'arquivo').replace(/[/\\\x00-\x1f]/g, '_');
+        const [copy] = await picker.keepLocalCopy({ destination: 'cachesDirectory', files: [{ uri: asset.uri, fileName: `${Crypto.randomUUID()}-${name}` }] });
+        if (copy.status !== 'success') throw new Error('Não foi possível copiar o arquivo selecionado.');
+        try { result.push(await importAttachmentUri(copy.localUri, name, asset.type ?? undefined)); }
+        finally { const temporary = new File(copy.localUri); if (temporary.exists) temporary.delete(); }
+      }
+      return result;
+    } catch (error) { if (picker.isErrorWithCode(error) && error.code === picker.errorCodes.OPERATION_CANCELED) return []; throw error; }
+  }
   const result = await DocumentPicker.getDocumentAsync({ type: ['image/*', 'application/pdf', 'text/csv', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.oasis.opendocument.spreadsheet', 'audio/*'], copyToCacheDirectory: true, multiple: true });
   if (result.canceled) return [];
   if (result.assets.length > 20 || result.assets.some(a => a.size && a.size > MAX_ATTACHMENT_BYTES)) throw new Error('Selecione até 20 arquivos, com até 5 MB cada.');

@@ -10,6 +10,12 @@ const canonical = (value: unknown): string => {
 export function mergeSnapshots(local: Snapshot, remote: Snapshot): { state: Snapshot; conflicts: SyncConflict[] } {
   const state = JSON.parse(JSON.stringify(local)) as Snapshot;
   const conflicts: SyncConflict[] = [];
+  const completions = new Map((local.completionHistory ?? []).map(r => [r.id, r]));
+  for (const incoming of remote.completionHistory ?? []) {
+    const current = completions.get(incoming.id);
+    if (!current || incoming.updatedAt > current.updatedAt || (incoming.updatedAt === current.updatedAt && canonical(incoming) > canonical(current))) completions.set(incoming.id, incoming);
+  }
+  state.completionHistory = [...completions.values()].sort((a, b) => a.id.localeCompare(b.id));
   for (const [key, time] of Object.entries(remote.tombstones)) state.tombstones[key] = [state.tombstones[key] ?? '', time].sort().at(-1)!;
   for (const collection of collections) {
     const records = new Map(local[collection].map(e => [e.id, e]));

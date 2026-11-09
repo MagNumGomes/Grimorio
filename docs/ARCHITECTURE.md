@@ -1,89 +1,63 @@
-# Arquitetura do Grimório
+# Arquitetura — Grimório
 
-Este documento descreve a arquitetura de tarefas, projetos, produtividade, captura e colaboração (Sprints 1 e 2, US10/US11 da Sprint 3). Configuração: [SPRINT-2.md](SPRINT-2.md) e [SPRINT-3.md](SPRINT-3.md).
+Aplicativo Android em React Native/Expo e TypeScript, com persistência local e backend Node.js opcional. Web serve como preview. Estado funcional: [Análise de requisitos](ANALISE-REQUISITOS.md).
 
-## Visão geral
-
-O desenho separa a interface, os casos de uso da aplicação, as regras do domínio e a persistência local. A interface observa e aciona operações por meio do hook; o repositório é responsável por ler, validar e persistir o estado.
+## Estrutura e fluxo
 
 ```text
 index.ts → HomeScreen → useTasks → TaskRepository → AsyncStorage
                ↓           ↓            ↓
-           componentes   serviços      validação
-                         de domínio
+          componentes   integrações   regras/validação
+                            ↓
+                      servidor Node.js
 ```
 
-## Domínios e responsabilidades
+| Diretório | Responsabilidade |
+| --- | --- |
+| `src/domain/entities` | Tarefas, subtarefas, projetos, metas, sessões, histórico, anexos e compartilhamento. |
+| `src/domain/services` | Validação, recorrência, priorização, busca indexada, estimativas, planos de metas e merge. |
+| `src/infrastructure/repositories` | Operações serializadas, persistência, migração e undo/redo. |
+| `src/infrastructure/sync` | Criptografia, sincronização de documentos/anexos e restauração. |
+| `src/infrastructure/device` | Notificações, push, agenda, geofences e acesso ao foco profundo nativo. |
+| `src/infrastructure/attachments` e `sharing` | Arquivos locais e cliente de listas compartilhadas. |
+| `src/presentation` | Telas, componentes, hooks e temas; recebe erros e apresenta ações ao usuário. |
+| `plugins` | Plugin Expo e código Android do módulo de foco profundo. |
+| `server` | API HTTP pessoal, backup, push, colaboração e convites por SMTP. |
+| `tests` | Domínio, infraestrutura, servidor e regressões das dependências. |
 
-- `src/domain/entities/task.ts`: `Task`, `Subtask`, `Project`, DTOs e estados canônicos `todo | in_progress | done`.
-- `src/domain/services/taskValidation.ts`: regras de campos, categorias, estados, datas reais, esforço e subtarefas. Os limites são verificados em runtime.
-- `src/domain/services/taskFiltering.ts`: filtro usado tanto pela aplicação quanto pelos testes; exclui arquivados e combina estado, categoria, prioridade, projeto e vencimento.
-- `src/domain/services/prioritization.ts`: pontuação determinística por prazo, importância, esforço, energia e contexto; tarefas concluídas ficam depois das ativas. A assinatura sem contexto mantém a pontuação anterior para compatibilidade.
-- `src/domain/services/projectService.ts`: contadores e percentual de conclusão, excluindo tarefas arquivadas.
-- `src/shared/utils/dateUtils.ts`: operações de calendário local e apresentação de prazo.
-- `src/domain/entities/productivity.ts`: sessões, metas, modelos, preferências, snapshots e conflitos.
-- `src/domain/services/recurrence.ts`: calendário de ocorrências por âncora, com exceções e limite final.
-- `src/domain/services/productivity.ts`: tempo decorrido, sugestões de horário, energia inferida, XP e progresso de metas.
-- `src/domain/services/stateValidation.ts`: normalização compatível e validação dos novos registros.
-- `src/domain/services/synchronization.ts`: mesclagem determinística por entidade, tombstones e preservação de divergências.
-- `src/infrastructure/sync`: AES-GCM/PBKDF2, configuração segura no Android, protocolo HTTP com revisão e restauração de backups.
-- `src/infrastructure/device/reminders.ts`: adaptadores Expo para notificações, push, agenda e geofences; definição global da tarefa de entrada em região.
-- `server/server.mjs`: servidor pessoal Node.js autenticado, persistência por rename, revisões otimistas, backups diários e envio de push.
+## Persistência
 
-Na apresentação, `HomeScreen` compõe Lista, Kanban, Projetos e Matriz. `ProductivityModal` reúne Foco, Histórico, Modelos, Metas, Preferências e Nuvem. `TaskDetailsFields` e `CompletionModal` coletam os atributos adicionais e as medições. `ThemeProvider` aplica tema/densidade também aos componentes existentes. `useTasks` aciona operações, filtros, sincronização/reconexão e reconciliação de lembretes. Regras e persistência ficam fora da interface.
+- Documento local `@grimorio_state_v2`: tarefas, projetos, modelos, sessões, metas, preferências, histórico de conclusões, exclusões e pilhas de undo/redo.
+- Subtarefas ficam em lista com `parentId`, status e prazo; comentários pessoais têm autor e data. `completionHistory` preserva conclusões após reabertura/exclusão da tarefa.
+- Cada mutação entra na fila, altera uma cópia, valida referências e grava. O cache só é atualizado após sucesso; erros não são tratados como armazenamento vazio.
+- Migração de chaves v1 preserva os dados legados; documentos v2 recebem campos padrão compatíveis.
+- Undo/redo mantém até 20 snapshots. Alterações remotas limpam pilhas incompatíveis; conflitos preservam versões divergentes.
+- A gravação única evita atualizações parciais entre chaves, mas não é uma transação de banco de dados. A fila coordena apenas a mesma instância. **O documento local não é criptografado.**
 
-## Dados e persistência local
+## Regras e interface
 
-`TaskRepository` aceita um `IStorage` injetável. `null` habilita armazenamento apenas em memória para testes. A aplicação usa AsyncStorage no navegador e no React Native.
+- `HomeScreen`: Lista, Kanban, Matriz, Agenda, Projetos, pastas e anéis de progresso. Arraste entre pastas usa `PanResponder`; Kanban usa ações por botão.
+- `ProductivityModal`: foco, histórico pesquisável, modelos, metas, preferências e nuvem. Sessões calculam duração por timestamps, sem depender de JavaScript contínuo em segundo plano.
+- Busca: índice de tokens/documentos normalizados em memória, com comentários e inclusão opcional de arquivados.
+- Priorização e refinamento de esforço usam regras e histórico. O planejamento estratégico gera metas intermediárias e ações genéricas editáveis.
+- Captura interpreta datas/passos localmente, com criação direta ou revisão. Ditado usa o serviço de fala do dispositivo.
+- Foco profundo depende do módulo Android gerado pelo plugin, autorização de Não Perturbe e fixação de tela. Alterações nativas exigem prebuild e recompilação.
 
-O documento `@grimorio_state_v2` conserva `version: 2` e acrescenta `templates`, `sessions`, `goals`, `preferences`, `tombstones`, `undo`, `redo` e `conflicts` a `tasks`/`projects`. Documentos v2 existentes recebem valores padrão para os novos campos. Remoção de projeto/desvinculação, conclusão/próxima ocorrência e atualização de tempo são persistidas junto com a pilha de undo em uma gravação do documento; isso evita gravações parciais entre chaves, mas não promete durabilidade/transação do sistema de arquivos.
+## Rede, arquivos e segurança
 
-1. Cada leitura/mutação entra na fila da instância do repositório.
-2. A mutação trabalha em uma cópia isolada do estado.
-3. Validação verifica dados, identidades e referências antes de gravar.
-4. O cache é atualizado somente depois do sucesso de `setItem`.
-5. Exceções são propagadas até a interface e a fila continua disponível para nova tentativa.
+- Cofre pessoal: documentos/anexos criptografados no cliente com AES-GCM/PBKDF2; API usa revisão otimista, merge e marcadores de exclusão. Credenciais Android ficam em SecureStore.
+- Sincronização ocorre na reconexão, retorno ao app e durante sua execução. Backup diário remoto contém o último estado sincronizado.
+- Arquivos: FileSystem no Android e IndexedDB na web; metadados nas tarefas, validação de tamanho/hash e envio de anexos antes do snapshot. Arquivos são preservados para histórico, modelos e restauração.
+- Colaboração: cópias de tarefas em listas independentes, permissões por credencial de convite, comentários/autoria e atualização por long polling. Leitura pode usar cache; mutações exigem rede e revisão.
+- O servidor cifra listas compartilhadas em disco e pode ler seu conteúdo; essa colaboração não usa criptografia ponta a ponta. O cofre pessoal usa a senha do cliente.
+- Dependências: `package.json` fixa Zod corrigido e uma revisão temporária de `node-forge` (`ceba34402e329f0365134f23fe19898756527d65`, PR upstream #1152). Reavaliar os overrides quando houver release estável corrigida; `tests/tooling` verifica regressões e compatibilidade.
 
-Na ausência de v2, o repositório lê `@grimorio_tasks_v1` e `@grimorio_projects_v1`. `pending/completed` são convertidos em `todo/done`; subtarefas ausentes em dados antigos recebem `[]`. As chaves legadas são preservadas. JSON inválido, esquema inválido e falha de leitura não são tratados como armazenamento vazio.
+## Servidor opcional
 
-IDs e datas de criação de subtarefas existentes são preservados. `projectId: null` desvincula uma tarefa; datas/horários vazios removem os campos. `undefined` em atualização significa não alterar.
+Execute `npm run server` com `GRIMORIO_TOKEN` configurado. Variáveis: `HOST`/`PORT` (padrões `127.0.0.1:3001`), `GRIMORIO_DATA_DIR`, `GRIMORIO_ORIGIN` e `GRIMORIO_APP_URL`. Convites por e-mail usam `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` e `SMTP_FROM`.
 
-A fila protege operações concorrentes na mesma instância. Sincronização entre dispositivos passa pelo servidor configurado e pelo protocolo de revisão/mesclagem; não coordena múltiplas abas simultâneas compartilhando o mesmo AsyncStorage. AsyncStorage não adiciona criptografia aos dados. Snapshots enviados ao servidor excluem pilhas de undo/redo, conflitos e credenciais; o documento remoto é criptografado antes do envio.
+Para acesso pelo celular, configurar endereço acessível, HTTPS e as credenciais na área Nuvem do app. Push requer projeto EAS/Firebase e permissões Android. Dados e segredos locais são ignorados pelo Git.
 
-Cada mutação salva até vinte snapshots locais para desfazer/refazer; falhas de persistência não avançam a pilha. Undo/redo renova timestamps e registra exclusões para propagação. Ao incorporar mudanças remotas, essas pilhas são limpas para impedir que snapshots antigos sobrescrevam registros remotos. Até cem conflitos mantêm ambas as versões localmente.
+## Verificação
 
-Sessões persistem timestamps, tarefa/atividade, tipo e duração planejada. A duração de foco é limitada ao prazo do ciclo; a interface consolida ciclos vencidos ao executar/retomar. Sessões livres e de fundo derivam o tempo dos timestamps. Não é necessário executar JavaScript continuamente em segundo plano.
-
-## Fluxo de dados e apresentação
-
-1. `HomeScreen` obtém dados e ações de `useTasks` e compõe lista, quadro Kanban, projetos, arquivo e formulários.
-2. `useTasks` carrega tarefas/projetos, aplica filtros e ordenação, e solicita as mutações ao repositório.
-3. `TaskRepository` valida a entrada, altera uma cópia do estado e persiste o documento local antes de atualizar o cache.
-4. Erros de carregamento ou gravação são propagados para a interface, que pode informar o problema e oferecer nova tentativa.
-
-O resumo diário utiliza a data local. Listas são apresentadas com `FlatList`; no Kanban, três colunas aparecem a partir de 900 px e abas de coluna em larguras menores. Projetos são ordenados por pasta e nome; `Project.folder` é um agrupamento textual, sem hierarquia recursiva.
-
-## Captura, arquivos e listas compartilhadas
-
-- `naturalLanguageCapture.ts` interpreta datas/horários em português e propõe passos localmente. `CaptureModal` integra ditado via `expo-speech-recognition` e revisão antes do formulário.
-- `AttachmentRepository` valida metadados e hash/tamanho dos bytes; um adaptador usa IndexedDB na web e FileSystem no Android. `Task.attachments` contém apenas metadados opcionais, mantendo compatibilidade com documentos v2. `AttachmentFields` integra seleção de arquivos, gravação, reprodução e prévia.
-- `attachmentSync.ts` transfere arquivos criptografados por `/blobs`, antes da publicação do snapshot; restauração resolve seus arquivos antes de alterar o estado. Arquivos permanecem disponíveis para undo/modelos/backups, sem coleta automática de órfãos.
-- `TaskCalendar` usa serviços de calendário local para dia/semana/mês, compartilhados entre a tela pessoal e a colaborativa.
-- `sharingService` e `useSharedList` operam listas próprias no servidor, criadas como cópias explícitas de tarefas pessoais. Elas não entram no merge nem no undo do cofre privado. Cache local permite leitura offline; mutações exigem conexão e revisão `If-Match`.
-- `server/collaboration.mjs` serializa mutações, valida permissões por credencial individual, guarda comentários e histórico e publica revisões via long polling de até 25 segundos. Uma mudança libera imediatamente os leitores; revogação revalida as conexões em espera.
-- O servidor persiste hashes dos tokens de convite, `shares.enc` e arquivos compartilhados AES-GCM com chave derivada do token proprietário. Colaboração é legível pelo servidor; o cofre pessoal continua criptografado com a senha do cliente. SMTP é um adaptador injetável, com Nodemailer em produção.
-
-## Qualidade e validação
-
-- `npm test`: 53 testes com `node:test`, incluindo concorrência, persistência, migração, produtividade, captura, calendário, integridade de arquivos e criptografia de anexos de 5 MB.
-- `npm run test:server`: 6 testes HTTP de autenticação, revisões concorrentes, backup, push, permissões de colaboração, atualização em tempo real, revogação, anexos e entrega de e-mail simulada.
-- `npm run typecheck`: valida aplicação e arquivos de teste; remoção de tipos no runner não substitui essa verificação.
-- `npm run test:tooling`: 5 testes de segurança e compatibilidade das dependências usadas pelo Expo CLI (RSA, certificados e schemas Zod).
-- `npm run audit`: auditoria npm com falha para alertas altos ou críticos. Overrides e sua manutenção estão em [Segurança das dependências](DEPENDENCY-SECURITY.md).
-- `npm run check`: executa a checagem de tipos e as suítes de domínio, infraestrutura, servidor e dependências (64 testes). O script legado `test:e2e` foi removido porque não havia Playwright nem casos E2E configurados.
-
-Em 19/10/2026, os 59 testes e `npm run typecheck` passaram; bundles web e Android foram gerados. Isso não substitui instalação de APK, implantação em nuvem, SMTP real nem validação de integrações em aparelho Android.
-
-## Limites e evolução arquitetural
-
-A arquitetura é local-first com servidor pessoal opcional. Integrações Android, SMTP e nuvem exigem configuração explícita. Backup diário contém o último estado sincronizado; o cliente encerrado não executa sincronização contínua. A consulta à agenda serve às sugestões de lembretes; o calendário visual usa os prazos das tarefas. Relatórios, widget, importação/exportação e demais histórias da Sprint 3 permanecem no [Product Backlog](PRODUCT-BACKLOG.md).
+`npm run check` reúne tipagem e testes; `npm run audit` consulta a auditoria de dependências; `npx expo-doctor` verifica configuração/compatibilidade Expo. Resultados atuais e limites de homologação estão na [Análise de requisitos](ANALISE-REQUISITOS.md). Escopo futuro: [Product Backlog](PRODUCT-BACKLOG.md).

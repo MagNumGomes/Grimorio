@@ -2,6 +2,8 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
+    $env:NODE_ENV = 'production'
+    if (-not $env:ANDROID_HOME -and (Test-Path "$env:LOCALAPPDATA\Android\Sdk")) { $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk" }
     & npm.cmd run icons
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar ícones.' }
     & npx.cmd expo prebuild --platform android --no-install
@@ -17,6 +19,11 @@ try {
     New-Item -ItemType Directory -Force -Path $output | Out-Null
     $apk = Join-Path $output 'grimorio-1.0.0-preview.apk'
     Copy-Item (Join-Path $root 'android\app\build\outputs\apk\release\app-release.apk') $apk -Force
-    Get-FileHash $apk -Algorithm SHA256 | Format-List
+    $stream = [System.IO.File]::OpenRead($apk)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $hash = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
+    finally { $stream.Dispose(); $sha.Dispose() }
+    Set-Content -LiteralPath "$apk.sha256" -Value "$hash  $([System.IO.Path]::GetFileName($apk))" -Encoding ASCII
+    Write-Host "SHA256: $hash"
     Write-Host "APK pronto: $apk"
 } finally { Pop-Location }

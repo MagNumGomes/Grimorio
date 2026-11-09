@@ -11,10 +11,27 @@ import { suggestReminderTime } from '../../domain/services/productivity';
 import { cloudRequest } from '../sync/syncService';
 
 const GEOFENCE_TASK = 'grimorio-location-reminders';
+let deepFocusBlocked = false;
+
+export function setDeepFocusNotificationBlock(blocked: boolean): void {
+  deepFocusBlocked = blocked;
+}
+
+export function isDeepFocusNotificationBlocked(): boolean {
+  return deepFocusBlocked;
+}
+
 if (Platform.OS !== 'web') {
-  Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldPlaySound: true, shouldSetBadge: false, shouldShowBanner: true, shouldShowList: true }) });
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldPlaySound: !deepFocusBlocked,
+      shouldSetBadge: false,
+      shouldShowBanner: !deepFocusBlocked,
+      shouldShowList: !deepFocusBlocked,
+    }),
+  });
   TaskManager.defineTask<{ eventType: Location.GeofencingEventType; region: Location.LocationRegion }>(GEOFENCE_TASK, async ({ data, error }) => {
-    if (error || !data || data.eventType !== Location.GeofencingEventType.Enter) return;
+    if (error || !data || data.eventType !== Location.GeofencingEventType.Enter || deepFocusBlocked) return;
     const raw = await AsyncStorage.getItem('@grimorio_state_v2');
     const task: Task | undefined = raw ? JSON.parse(raw).tasks.find((t: Task) => t.id === data.region.identifier) : undefined;
     if (!task || task.status === 'done' || task.archived || !task.locationReminder) return;

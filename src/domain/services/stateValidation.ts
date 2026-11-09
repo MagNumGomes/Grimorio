@@ -8,6 +8,9 @@ export function normalizeExtras(state: AppState): void {
   state.templates ??= []; state.sessions ??= []; state.goals ??= [];
   state.preferences ??= { ...defaultPreferences }; state.tombstones ??= {};
   state.undo ??= []; state.redo ??= []; state.conflicts ??= [];
+  state.completionHistory ??= state.tasks.filter(t => t.status === 'done' && t.completedAt && !t.skipped).map(t => ({ id: `${t.id}:${t.completedAt}`, taskId: t.id, task: JSON.parse(JSON.stringify(t)), updatedAt: t.updatedAt }));
+  check(Array.isArray(state.completionHistory) && state.completionHistory.every(r => r && text(r.id, 180) && text(r.taskId) && timestamp(r.updatedAt) && r.task?.status === 'done' && timestamp(r.task.completedAt) && validateCreateTaskInput(r.task).isValid), 'Histórico de conclusões inválido.');
+  check(new Set(state.completionHistory.map(r => r.id)).size === state.completionHistory.length, 'Conclusões duplicadas.');
   for (const list of [state.templates, state.sessions, state.goals]) {
     check(Array.isArray(list) && list.every(e => e && text(e.id) && timestamp(e.updatedAt)), 'Registros de produtividade inválidos.');
     check(new Set(list.map(e => e.id)).size === list.length, 'Registros duplicados.');
@@ -26,6 +29,7 @@ export function normalizeExtras(state: AppState): void {
     }
   }
   const p = state.preferences;
+  check(p.folders === undefined || (Array.isArray(p.folders) && p.folders.every(f => text(f, 60)) && new Set(p.folders).size === p.folders.length), 'Pastas inválidas.');
   check(p && ['arcane', 'forest', 'ocean'].includes(p.theme) && ['on', 'off', 'auto'].includes(p.nightMode) && ['comfortable', 'compact'].includes(p.density) && ['list', 'kanban', 'matrix'].includes(p.layout) && ['auto', 'low', 'medium', 'high'].includes(p.energy) && typeof p.context === 'string' && p.context.length <= 60 && typeof p.autoTimer === 'boolean' && timestamp(p.updatedAt), 'Preferências inválidas.');
   check([p.nightStart, p.nightEnd].every(n => Number.isInteger(n) && n >= 0 && n <= 23), 'Horário noturno inválido.');
   check([p.focusMinutes, p.breakMinutes, p.dailyGoal].every(n => Number.isInteger(n) && n >= 1 && n <= 1440), 'Metas e durações devem estar entre 1 e 1440.');
@@ -34,6 +38,6 @@ export function normalizeExtras(state: AppState): void {
   check(state.conflicts.length <= 100 && state.conflicts.every(c => c && text(c.id, 500) && ['tasks', 'projects', 'templates', 'sessions', 'goals'].includes(c.collection) && text(c.entityId) && timestamp(c.resolvedAt) && c.local && typeof c.local === 'object' && c.remote && typeof c.remote === 'object'), 'Conflitos inválidos.');
 }
 export function snapshot(state: Snapshot): Snapshot {
-  const { version, tasks, projects, templates, sessions, goals, preferences, tombstones } = state;
-  return JSON.parse(JSON.stringify({ version, tasks, projects, templates, sessions, goals, preferences, tombstones }));
+  const { version, tasks, projects, templates, sessions, goals, preferences, tombstones, completionHistory = [] } = state;
+  return JSON.parse(JSON.stringify({ version, tasks, projects, templates, sessions, goals, preferences, tombstones, completionHistory }));
 }

@@ -1,4 +1,4 @@
-import type { CreateProjectDTO, CreateTaskDTO, UpdateTaskDTO, TaskPriority, TaskCategory } from '../entities/task';
+import type { CreateProjectDTO, CreateTaskDTO, UpdateTaskDTO, TaskPriority, TaskCategory, TaskStatus } from '../entities/task';
 import { validateAttachments } from './attachmentValidation';
 
 export interface ValidationResult { isValid: boolean; errors: Record<string, string> }
@@ -19,6 +19,17 @@ export function isValidTimeFormat(value: string): boolean {
 const result = (errors: Record<string, string>): ValidationResult => ({ isValid: !Object.keys(errors).length, errors });
 const text = (value: unknown, max: number, required = false) =>
   value === undefined ? !required : typeof value === 'string' && value.trim().length <= max && (!required || value.trim().length > 0);
+
+export function deriveTaskStatusFromSubtasks(
+  subtasks: { completed?: boolean; status?: TaskStatus }[],
+  fallbackStatus: TaskStatus = 'todo'
+): TaskStatus {
+  if (!subtasks.length) return fallbackStatus;
+  const statuses = subtasks.map(s => s.status ?? (s.completed ? 'done' : 'todo'));
+  if (statuses.every(st => st === 'done')) return 'done';
+  if (statuses.some(st => st === 'done' || st === 'in_progress')) return 'in_progress';
+  return 'todo';
+}
 
 export function validateCreateProjectInput(input: Partial<CreateProjectDTO>): ValidationResult {
   const errors: Record<string, string> = {};
@@ -44,6 +55,11 @@ function validateTask(input: Partial<CreateTaskDTO | UpdateTaskDTO>, creating: b
   if (input.projectId !== undefined && input.projectId !== null && !text(input.projectId, 120, true)) errors.projectId = 'Projeto inválido.';
   if ('archived' in input && typeof input.archived !== 'boolean') errors.archived = 'Arquivamento inválido.';
   if (!text(input.notes, 20000) || !text(input.comments, 10000)) errors.notes = 'Notas: até 20000 caracteres; comentários: até 10000.';
+  if (input.commentEntries !== undefined) {
+    if (!Array.isArray(input.commentEntries) || input.commentEntries.length > 200 || input.commentEntries.some(c =>
+      !c || !text(c.id, 120, true) || !text(c.author, 60, true) || !text(c.text, 2000, true) || typeof c.createdAt !== 'string' || !Number.isFinite(Date.parse(c.createdAt))
+    )) errors.comments = 'Histórico de comentários inválido.';
+  }
   if (!text(input.folder, 60) || !text(input.context, 60)) errors.context = 'Pasta e contexto: até 60 caracteres.';
   if (input.energy !== undefined && !['low', 'medium', 'high'].includes(input.energy)) errors.energy = 'Energia inválida.';
   for (const key of ['important', 'urgent', 'skipped'] as const) if (input[key] !== undefined && typeof input[key] !== 'boolean') errors[key] = 'Valor booleano inválido.';
@@ -68,11 +84,34 @@ function validateTask(input: Partial<CreateTaskDTO | UpdateTaskDTO>, creating: b
   }
   if (input.subtasks !== undefined) {
     if (!Array.isArray(input.subtasks) || input.subtasks.length > 200 || input.subtasks.some(s =>
-      !s || !text(s.title, 120, true) || (s.completed !== undefined && typeof s.completed !== 'boolean') || (s.id !== undefined && !text(s.id, 120, true))
-    )) errors.subtasks = 'Use até 200 subtarefas com títulos de 1 a 120 caracteres.';
-    else {
+      !s ||
+      !text(s.title, 120, true) ||
+      (s.completed !== undefined && typeof s.completed !== 'boolean') ||
+      (s.id !== undefined && !text(s.id, 120, true)) ||
+      (s.status !== undefined && !VALID_STATUSES.includes(s.status)) ||
+      (s.dueDate !== undefined && s.dueDate !== '' && !isValidDateFormat(s.dueDate.trim())) ||
+      (s.parentId !== undefined && s.parentId !== '' && !text(s.parentId, 120, true))
+    )) {
+      errors.subtasks = 'Use até 200 subtarefas válidas com títulos de 1 a 120 caracteres e prazos AAAA-MM-DD.';
+    } else {
       const ids = input.subtasks.flatMap(s => s.id ? [s.id] : []);
       if (new Set(ids).size !== ids.length) errors.subtasks = 'Subtarefas duplicadas.';
+      else {
+        const byId = new Map(input.subtasks.filter(s => s.id).map(s => [s.id!, s]));
+        for (const sub of input.subtasks) {
+          if (!sub.parentId) continue;
+          if (sub.id && sub.parentId === sub.id) { errors.subtasks = 'Uma subtarefa não pode ser filha de si mesma.'; break; }
+          if (!byId.has(sub.parentId)) { errors.subtasks = 'Subtarefa superior inexistente.'; break; }
+          const visited = new Set<string>(sub.id ? [sub.id] : []);
+          let cursor: string | undefined = sub.parentId;
+          while (cursor) {
+            if (visited.has(cursor)) { errors.subtasks = 'Hierarquia de subtarefas não pode conter ciclos.'; break; }
+            visited.add(cursor);
+            cursor = byId.get(cursor)?.parentId;
+          }
+          if (errors.subtasks) break;
+        }
+      }
     }
   }
   return result(errors);

@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { View, Text, StyleSheet, Pressable, FlatList, ActivityIndicator, useWindowDimensions, ScrollView, TextInput, Keyboard } from 'react-native';
+import { View, Text, StyleSheet, Pressable, FlatList, ActivityIndicator, useWindowDimensions, ScrollView, TextInput, Keyboard, PanResponder } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { Task, TaskStatus, CreateTaskDTO, UpdateTaskDTO, Project } from '../../domain/entities/task';
-import { calculateProjectProgress } from '../../domain/services/projectService';
+import { calculateProjectProgress, getAllCategoriesProgress } from '../../domain/services/projectService';
 import { useTasks } from '../hooks/useTasks';
 import { TaskCard } from '../components/TaskCard';
 import { TaskFormModal } from '../components/TaskFormModal';
@@ -16,7 +16,8 @@ import { colors } from '../theme/colors';
 import { ThemeProvider, useColors, useThemeStyles, useNightMode } from '../theme/ThemeProvider';
 import { ProductivityModal } from '../components/ProductivityModal';
 import { CompletionModal } from '../components/CompletionModal';
-import { Action, Field } from '../components/ProductivityControls';
+import { Action, Field, ProgressRing } from '../components/ProductivityControls';
+import { DateTimeField } from '../components/DateTimeField';
 import { taskRepository } from '../../infrastructure/repositories/taskRepository';
 import { sessionMinutes } from '../../domain/services/productivity';
 import * as Linking from 'expo-linking';
@@ -55,8 +56,15 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
     const subscription = Linking.addEventListener('url', receive); return () => subscription.remove();
   }, []);
   const [productivityOpen, setProductivityOpen] = useState(false);
+  const [focusedTaskId, setFocusedTaskId] = useState<string | null>(null);
   const [completion, setCompletion] = useState<Task | null>(null);
   const [showArchivedProjects, setShowArchivedProjects] = useState(false);
+  const customFolders = data.preferences.folders ?? [];
+  const [newFolderName, setNewFolderName] = useState('');
+  const folderViews = useRef(new Map<string, View>());
+  const folderBounds = useRef(new Map<string, { x: number; y: number; width: number; height: number }>());
+  const measureFolders = () => folderViews.current.forEach((view, name) => view.measureInWindow((x, y, width, height) => folderBounds.current.set(name, { x, y, width, height })));
+  const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
   useEffect(() => { setView(data.preferences.layout); }, [data.preferences.layout]);
   const [column, setColumn] = useState<TaskStatus>('todo');
   const [formOpen, setFormOpen] = useState(false);
@@ -76,6 +84,7 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
   const openCreate = (projectId?: string) => { setInitialValues(undefined); setTaskToEdit(null); setInitialProjectId(projectId); setFormOpen(true); };
   const openEdit = (task: Task) => { setInitialValues(undefined); setTaskToEdit(task); setInitialProjectId(undefined); setFormOpen(true); };
   const openDraft = (draft: CreateTaskDTO) => { setTaskToEdit(null); setInitialProjectId(undefined); setInitialValues(draft); setCaptureOpen(false); setFormOpen(true); };
+  const openFullScreen = (task: Task) => { setFocusedTaskId(task.id); setProductivityOpen(true); };
   const toggle = (id: string) => { const task = data.tasks.find(t => t.id === id); if (task && task.status !== 'done') setCompletion(task); else void run(() => data.toggleStatus(id)); };
   const move = (id: string, status: TaskStatus) => { if (status === 'done') toggle(id); else void run(() => data.moveTask(id, status)); };
   const submitTask = async (dto: CreateTaskDTO | UpdateTaskDTO) => {
@@ -91,11 +100,20 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
       onToggleStatus={toggle}
       onToggleSubtask={(id, subId) => void run(() => data.toggleSubtask(id, subId))}
       onMove={move}
+      onFocusFullScreen={openFullScreen}
       onEdit={openEdit} onShare={task => setSharing({ selectedIds: [task.id] })} onArchive={id => void run(() => data.archiveTask(id), 'Ritual arquivado.')} />
   );
   const todayTasks = data.activeTasks.filter(task => task.dueDate === getTodayDateString());
   const todayCompleted = todayTasks.filter(task => task.status === 'done').length;
   const todayPercent = todayTasks.length ? Math.round(todayCompleted / todayTasks.length * 100) : 0;
+
+  const categoriesProgress = useMemo(() => getAllCategoriesProgress(data.tasks), [data.tasks]);
+  const allFolders = useMemo(() => {
+    const set = new Set<string>(customFolders);
+    data.projects.forEach(p => { if (p.folder?.trim()) set.add(p.folder.trim()); });
+    data.activeTasks.forEach(t => { if (t.folder?.trim()) set.add(t.folder.trim()); });
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [customFolders, data.projects, data.activeTasks]);
 
   const header = (
     <View>
@@ -121,7 +139,12 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
         <View>
           <View style={styles.row}>{[...new Map(data.tasks.flatMap(t => t.tags ?? []).map(t => [t.name, t])).values()].map(tag => <Pressable key={tag.name} accessibilityRole="button" accessibilityState={{ selected: data.extraFilters.tag === tag.name }} onPress={() => data.setExtraFilters({ ...data.extraFilters, tag: data.extraFilters.tag === tag.name ? undefined : tag.name })} style={{ minHeight: 48, justifyContent: 'center', borderColor: tag.color, borderWidth: 2, borderRadius: 12, padding: 10, backgroundColor: data.extraFilters.tag === tag.name ? colors.line : colors.cardPaper }}><Text style={{ color: colors.ink }}>● {tag.name}</Text></Pressable>)}</View>
           <Field label="Pasta" value={data.extraFilters.folder ?? ''} onChange={folder => data.setExtraFilters({ ...data.extraFilters, folder })} />
-          {([['createdFrom', 'Criadas de'], ['createdTo', 'Criadas até'], ['dueFrom', 'Vencimento de'], ['dueTo', 'Vencimento até']] as const).map(([key, title]) => <Field key={key} label={`${title} (AAAA-MM-DD)`} value={data.extraFilters[key] ?? ''} onChange={value => data.setExtraFilters({ ...data.extraFilters, [key]: value })} />)}
+          {([['createdFrom', 'Criadas de'], ['createdTo', 'Criadas até'], ['dueFrom', 'Vencimento de'], ['dueTo', 'Vencimento até']] as const).map(([key, title]) => (
+            <View key={key} style={{ marginBottom: 12 }}>
+              <Text style={{ color: colors.ink, fontWeight: '600', fontSize: 14, marginBottom: 6 }}>{title}</Text>
+              <DateTimeField label={title} value={data.extraFilters[key] ?? ''} onChange={value => data.setExtraFilters({ ...data.extraFilters, [key]: value || undefined })} />
+            </View>
+          ))}
         </View>
         </FilterBar>
         <Text style={styles.subtitle}>{data.processedTasks.length} {data.processedTasks.length === 1 ? 'ritual listado' : 'rituais listados'}{data.todayOnly ? ' · vencimento hoje' : ''}</Text>
@@ -136,10 +159,15 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
     const expanded = expandedProject === project.id;
     const tasks = data.activeTasks.filter(t => t.projectId === project.id || t.projectIds?.includes(project.id));
     return <View style={[styles.project, { borderLeftColor: project.color ?? colors.gold }]}>
-      <Text style={styles.eyebrow}>{project.folder || 'Sem pasta'}</Text>
-      <Text style={styles.heading}>{project.icon || '◈'} {project.name}</Text>
-      {!!project.description && <Text style={styles.subtitle}>{project.description}</Text>}
-      <Text style={styles.subtitle}>{progress.completedTasks}/{progress.totalTasks} concluídos · {progress.progressPercent}%</Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.eyebrow}>{project.folder || 'Sem pasta'}</Text>
+          <Text style={styles.heading}>{project.icon || '◈'} {project.name}</Text>
+          {!!project.description && <Text style={styles.subtitle}>{project.description}</Text>}
+          <Text style={styles.subtitle}>{progress.completedTasks}/{progress.totalTasks} concluídos · {progress.progressPercent}%</Text>
+        </View>
+        <ProgressRing percent={progress.progressPercent} label={project.name} subtitle={`${progress.completedTasks}/${progress.totalTasks}`} color={project.color ?? colors.gold} size={60} />
+      </View>
       <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: progress.progressPercent }} style={styles.projectTrack}><View style={[styles.fill, { width: `${progress.progressPercent}%`, backgroundColor: project.color ?? colors.gold }]} /></View>
       <View style={styles.row}>
         <Pressable accessibilityRole="button" onPress={() => setExpandedProject(expanded ? null : project.id)}><Text style={styles.link}>{expanded ? '− Ocultar' : '+ Tarefas'}</Text></Pressable>
@@ -155,17 +183,137 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
     </View>;
   };
 
+  const projectsHeader = (
+    <View>
+      {header}
+      <View style={styles.project}>
+        <Text style={styles.heading}>Painel de Progresso em Tempo Real (Anéis Progressivos)</Text>
+        <Text style={styles.subtitle}>Percentual de tarefas concluídas por projeto e por categoria</Text>
+        {data.projects.filter(p => !p.archived).length > 0 && (
+          <>
+            <Text style={[styles.eyebrow, { marginTop: 8 }]}>PROJETOS ATIVOS</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 6 }}>
+              {data.projects.filter(p => !p.archived).map(proj => {
+                const prog = calculateProjectProgress(proj, data.tasks);
+                return (
+                  <ProgressRing
+                    key={proj.id}
+                    percent={prog.progressPercent}
+                    label={proj.name}
+                    subtitle={`${prog.completedTasks}/${prog.totalTasks}`}
+                    color={proj.color ?? colors.gold}
+                  />
+                );
+              })}
+            </ScrollView>
+          </>
+        )}
+        <Text style={[styles.eyebrow, { marginTop: 12 }]}>CATEGORIAS</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 6 }}>
+          {categoriesProgress.map(cat => (
+            <ProgressRing
+              key={cat.category}
+              percent={cat.progressPercent}
+              label={cat.category}
+              subtitle={`${cat.completedTasks}/${cat.totalTasks}`}
+              color={colors.plum}
+            />
+          ))}
+        </ScrollView>
+      </View>
+
+      <View style={styles.project}>
+        <Text style={styles.heading}>Pastas e Reorganização de Tarefas (Arrastar entre Pastas)</Text>
+        <Text style={styles.subtitle}>
+          Crie pastas e arraste uma tarefa (ou selecione-a abaixo e solte na pasta de destino) para reorganizar suas atividades.
+        </Text>
+        <Field label="Nova pasta" value={newFolderName} onChange={setNewFolderName} />
+        <Action
+          label="+ Criar pasta"
+          disabled={!newFolderName.trim()}
+          onPress={() => {
+            const trimmed = newFolderName.trim();
+            if (trimmed && !customFolders.includes(trimmed)) void run(() => data.mutate(() => taskRepository.updatePreferences({ folders: [...customFolders, trimmed] })), 'Pasta salva.');
+            setNewFolderName('');
+            setMessage(`Pasta "${trimmed}" adicionada.`);
+          }}
+        />
+        {draggingTaskId && (
+          <View style={styles.notice}>
+            <Text style={styles.text}>
+              Movendo ritual: "{data.tasks.find(t => t.id === draggingTaskId)?.title}". Toque ou solte na pasta de destino abaixo:
+            </Text>
+          </View>
+        )}
+        <View style={[styles.row, { marginVertical: 8 }]}>
+          {['', ...allFolders].map(folderName => {
+            const label = folderName || 'Sem pasta';
+            const folderTasks = data.activeTasks.filter(t => (t.folder ?? '') === folderName);
+            return (
+              <View
+                key={label}
+                ref={view => { if (view) folderViews.current.set(folderName, view); else folderViews.current.delete(folderName); }}
+                collapsable={false}
+                style={{
+                  flex: 1,
+                  minWidth: 220,
+                  backgroundColor: colors.paper,
+                  borderWidth: draggingTaskId ? 2 : 1,
+                  borderColor: draggingTaskId ? colors.gold : colors.line,
+                  borderRadius: 12,
+                  padding: 12,
+                }}
+              >
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Soltar tarefa na pasta ${label}`}
+                  onPress={() => {
+                    if (draggingTaskId) {
+                      const targetId = draggingTaskId;
+                      setDraggingTaskId(null);
+                      void run(() => data.moveTaskToFolder(targetId, folderName || undefined), `Tarefa movida para "${label}".`);
+                    }
+                  }}
+                >
+                  <Text style={styles.heading}>📁 {label} ({folderTasks.length})</Text>
+                  {draggingTaskId && <Text style={{ color: colors.goldDark, fontSize: 12, fontWeight: '700' }}>⇣ Soltar aqui</Text>}
+                </Pressable>
+                {folderTasks.map(t => (
+                  <DraggableFolderTaskItem
+                    key={t.id}
+                    task={t}
+                    isDragging={draggingTaskId === t.id}
+                    onDropAt={(x, y) => {
+                      const target = [...folderBounds.current].find(([, b]) => x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height);
+                      setDraggingTaskId(null);
+                      if (target) void run(() => data.moveTaskToFolder(t.id, target[0] || undefined));
+                    }}
+                    onStartDrag={() => { measureFolders(); setDraggingTaskId(draggingTaskId === t.id ? null : t.id); }}
+
+                  />
+                ))}
+                {folderTasks.length === 0 && <Text style={styles.subtitle}>Nenhuma tarefa nesta pasta.</Text>}
+              </View>
+            );
+          })}
+        </View>
+      </View>
+
+      <Action label={showArchivedProjects ? 'Ver projetos ativos' : 'Ver projetos arquivados'} onPress={() => setShowArchivedProjects(!showArchivedProjects)} />
+    </View>
+  );
+
   const empty = !data.loading && !data.error ? <EmptyState type={data.hasActiveFilters ? 'filtered-empty' : 'no-tasks'} onAction={data.hasActiveFilters ? data.clearFilters : () => openCreate()} /> : null;
   return <SafeAreaView style={styles.container}>
     <StatusBar style={night ? 'light' : 'dark'} />
     <View style={styles.header}>
       <View style={{ flex: 1 }}><Text style={styles.eyebrow}>{getHeaderDateBr()}</Text><Text accessibilityRole="header" style={styles.title}>{view === 'projects' ? 'Projetos' : view === 'calendar' ? 'Calendário' : data.todayOnly ? 'Seu dia' : 'Seus rituais'}</Text></View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Abrir foco, metas e preferências" onPress={() => setProductivityOpen(true)} style={styles.focusButton}><Text style={styles.link}>◷ Foco</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Abrir foco, metas e preferências" onPress={() => { setFocusedTaskId(null); setProductivityOpen(true); }} style={styles.focusButton}><Text style={styles.link}>◷ Foco</Text></Pressable>
     </View>
     {view === 'list' && <FlatList data={data.processedTasks} keyExtractor={item => item.task.id} contentContainerStyle={styles.content} ListHeaderComponent={header} ListEmptyComponent={empty}
-      renderItem={({ item, index }) => <TaskCard task={item.task} projectName={data.projects.filter(p => p.id === item.task.projectId || item.task.projectIds?.includes(p.id)).map(p => p.name).join(', ')} prioritizedTask={data.sortOrder === 'suggested' ? item : undefined} rank={index + 1} onToggleStatus={toggle} onToggleSubtask={(id, subId) => void run(() => data.toggleSubtask(id, subId))} onMove={move} onEdit={openEdit} onShare={task => setSharing({ selectedIds: [task.id] })} onArchive={id => void run(() => data.archiveTask(id))} />} />}
+      renderItem={({ item, index }) => <TaskCard task={item.task} projectName={data.projects.filter(p => p.id === item.task.projectId || item.task.projectIds?.includes(p.id)).map(p => p.name).join(', ')} prioritizedTask={data.sortOrder === 'suggested' ? item : undefined} rank={index + 1} onToggleStatus={toggle} onToggleSubtask={(id, subId) => void run(() => data.toggleSubtask(id, subId))} onMove={move} onFocusFullScreen={openFullScreen} onEdit={openEdit} onShare={task => setSharing({ selectedIds: [task.id] })} onArchive={id => void run(() => data.archiveTask(id))} />} />}
     {view === 'calendar' && <FlatList data={[0]} keyExtractor={String} contentContainerStyle={styles.content} ListHeaderComponent={header} renderItem={() => <TaskCalendar tasks={data.processedTasks.map(t => t.task)} renderTask={renderTask} onCreate={dueDate => openDraft({ title: '', dueDate, priority: 'Média', category: 'Outros', estimatedMinutes: 30 })} />} />}
-    {view === 'projects' && <FlatList data={data.projects.filter(p => !!p.archived === showArchivedProjects).sort((a, b) => (a.folder ?? '').localeCompare(b.folder ?? '') || a.name.localeCompare(b.name))} keyExtractor={p => p.id} contentContainerStyle={styles.content} ListHeaderComponent={<>{header}<Action label={showArchivedProjects ? 'Ver projetos ativos' : 'Ver projetos arquivados'} onPress={() => setShowArchivedProjects(!showArchivedProjects)} /></>} renderItem={({ item }) => projectCard(item)} ListEmptyComponent={!data.loading && !data.error ? <View style={styles.project}><Text style={styles.heading}>Nenhum projeto nesta visualização.</Text><Text style={styles.subtitle}>Crie um projeto e organize-o em uma pasta.</Text></View> : null} />}
+    {view === 'projects' && <FlatList scrollEnabled={!draggingTaskId} data={data.projects.filter(p => !!p.archived === showArchivedProjects).sort((a, b) => (a.folder ?? '').localeCompare(b.folder ?? '') || a.name.localeCompare(b.name))} keyExtractor={p => p.id} contentContainerStyle={styles.content} ListHeaderComponent={projectsHeader} renderItem={({ item }) => projectCard(item)} ListEmptyComponent={!data.loading && !data.error ? <View style={styles.project}><Text style={styles.heading}>Nenhum projeto nesta visualização.</Text><Text style={styles.subtitle}>Crie um projeto e organize-o em uma pasta.</Text></View> : null} />}
     {view === 'matrix' && <FlatList data={(['11', '01', '10', '00'] as const)} keyExtractor={String} contentContainerStyle={styles.content} ListHeaderComponent={header} renderItem={({ item }) => <View style={styles.project}><Text style={styles.heading}>{{ '11': 'Fazer · Urgente e importante', '01': 'Planejar · Importante, não urgente', '10': 'Delegar · Urgente, não importante', '00': 'Reavaliar · Nem urgente nem importante' }[item]}</Text>{data.processedTasks.filter(({ task }) => `${task.urgent ? 1 : 0}${task.important ? 1 : 0}` === item).map(({ task }) => <View key={task.id}>{renderTask(task)}</View>)}</View>} />}
     {view === 'kanban' && <FlatList data={[0]} keyExtractor={String} contentContainerStyle={styles.content} ListHeaderComponent={header} renderItem={() => <View>
       {width < 900 && <View style={styles.row}>{COLUMNS.map(c => <Pressable key={c.status} accessibilityRole="tab" accessibilityState={{ selected: column === c.status }} onPress={() => setColumn(c.status)} style={[styles.tab, column === c.status && styles.selected]}><Text style={[styles.tabText, column === c.status && styles.selectedText]}>{c.label} ({data.processedTasks.filter(t => t.task.status === c.status).length})</Text></Pressable>)}</View>}
@@ -192,7 +340,7 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
       <ModalHeader title="Seu grimório" onClose={() => setMoreOpen(false)} />
       <ScrollView contentContainerStyle={{ padding: 20 }}>
         <Text style={styles.subtitle}>Ferramentas para organizar, compartilhar e acompanhar seu progresso.</Text>
-        <Action label="◷ Foco, histórico, metas e preferências" onPress={() => { setMoreOpen(false); setProductivityOpen(true); }} />
+        <Action label="◷ Foco, histórico, metas e preferências" onPress={() => { setMoreOpen(false); setFocusedTaskId(null); setProductivityOpen(true); }} />
         <Action label="↗ Listas compartilhadas e convites" onPress={() => { setMoreOpen(false); setSharing({ selectedIds: data.processedTasks.map(t => t.task.id) }); }} />
         <Action label={`☷ Arquivo · ${data.archivedTasks.length} rituais`} onPress={() => { setMoreOpen(false); setArchiveOpen(true); }} />
         <Text style={[styles.heading, { marginTop: 24 }]}>Últimas alterações</Text>
@@ -202,13 +350,62 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
       </ScrollView>
     </MobileModal>
     {formOpen && <TaskFormModal key={taskToEdit?.id ?? 'create'} visible taskToEdit={taskToEdit} initialValues={initialValues} projects={data.projects.filter(p => !p.archived)} goals={data.state?.goals} history={data.tasks} initialProjectId={initialProjectId} onClose={() => setFormOpen(false)} onSubmit={submitTask} onSaveTemplate={async task => { await data.mutate(() => taskRepository.saveTemplate(task.id, task.title)); }} onSkip={async task => { await data.mutate(() => taskRepository.skipOccurrence(task.id)); }} />}
-    {captureOpen && <CaptureModal onClose={() => setCaptureOpen(false)} onReview={openDraft} />}
+    {captureOpen && <CaptureModal onClose={() => setCaptureOpen(false)} onReview={openDraft} onCreateAutomatic={async draft => { await data.createTask(draft); setMessage('Ritual criado automaticamente pelo assistente!'); }} />}
     {sharing && <SharingModal tasks={data.tasks} selectedIds={sharing.selectedIds} initialInvitation={sharing.invitation} onClose={() => setSharing(null)} />}
-    <ProductivityModal visible={productivityOpen} onClose={() => setProductivityOpen(false)} data={data} onEdit={id => { const task = data.tasks.find(t => t.id === id); if (task) openEdit(task); }} />
+    <ProductivityModal visible={productivityOpen} initialFocusedTaskId={focusedTaskId} onClose={() => { setProductivityOpen(false); setFocusedTaskId(null); }} data={data} onEdit={id => { const task = data.tasks.find(t => t.id === id); if (task) openEdit(task); }} />
     {completion && <CompletionModal task={completion} minutes={(completion.actualMinutes ?? 0) + (data.state?.sessions ?? []).filter(s => s.taskId === completion.id && !s.endedAt && s.kind !== 'background' && s.kind !== 'break').reduce((sum, s) => sum + sessionMinutes(s), 0)} onClose={() => setCompletion(null)} onComplete={async (actualMinutes, difficulty) => { await data.updateTask(completion.id, { status: 'done', actualMinutes, difficulty }); setMessage('Ritual concluído. Progresso registrado!'); }} />}
     <ProjectModal visible={projectOpen} onClose={() => setProjectOpen(false)} onSubmit={async dto => { await data.createProject(dto); setMessage('Projeto criado.'); }} />
     <ArchivedTasksModal visible={archiveOpen} archivedTasks={data.archivedTasks} onClose={() => setArchiveOpen(false)} onRestore={async id => { await data.restoreTask(id); }} onDelete={async id => { await data.deleteTask(id); }} />
   </SafeAreaView>;
+}
+
+function DraggableFolderTaskItem({
+  task,
+  isDragging,
+  onDropAt,
+  onStartDrag,
+}: {
+  task: Task;
+  isDragging: boolean;
+  onStartDrag: () => void;
+  onDropAt: (x: number, y: number) => void;
+}) {
+  const c = useColors();
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const handlers = useRef({ onStartDrag, onDropAt }); handlers.current = { onStartDrag, onDropAt };
+  const panResponder = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => false,
+    onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) > 12,
+    onPanResponderGrant: () => handlers.current.onStartDrag(),
+    onPanResponderMove: (_, gesture) => setOffset({ x: gesture.dx, y: gesture.dy }),
+    onPanResponderRelease: (_, gesture) => { setOffset({ x: 0, y: 0 }); handlers.current.onDropAt(gesture.moveX, gesture.moveY); },
+    onPanResponderTerminate: () => { setOffset({ x: 0, y: 0 }); handlers.current.onDropAt(-1, -1); },
+  }), []);
+
+  return (
+    <View
+      {...panResponder.panHandlers}
+      style={{
+        paddingVertical: 8,
+        paddingHorizontal: 10,
+        marginVertical: 4,
+        borderRadius: 8,
+        backgroundColor: isDragging ? c.line : c.cardPaper,
+        borderWidth: 1,
+        borderColor: isDragging ? c.gold : c.line,
+        zIndex: isDragging ? 100 : 0, elevation: isDragging ? 12 : 0,
+        transform: [{ translateX: offset.x }, { translateY: offset.y }],
+      }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Arrastar ou mover tarefa ${task.title} de pasta`}
+        onPress={onStartDrag}
+      >
+        <Text style={{ color: c.ink, fontSize: 13, fontWeight: '600' }}>⠿ {task.title}</Text>
+      </Pressable>
+    </View>
+  );
 }
 
 function ProjectFolder({ project, onSave }: { project: Project; onSave: (folder: string) => Promise<void> }) {

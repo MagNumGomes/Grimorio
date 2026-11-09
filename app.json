@@ -26,6 +26,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "./plugins/withDeepFocus.cjs",
       "expo-asset",
       "@react-native-community/datetimepicker",
       "expo-secure-store",

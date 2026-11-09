@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nextOccurrence } from '../../src/domain/services/recurrence';
-import { achievements, goalProgress, inferEnergy, sessionMinutes, suggestReminderTime } from '../../src/domain/services/productivity';
+import { achievements, goalProgress, inferEnergy, sessionMinutes, suggestReminderTime, refineEstimateFromHistory, generateGoalBreakdownPlan } from '../../src/domain/services/productivity';
 import { calculatePriorityScore } from '../../src/domain/services/prioritization';
-import { filterTasks } from '../../src/domain/services/taskFiltering';
+import { filterTasks, buildTaskSearchIndex, searchTasksWithIndex } from '../../src/domain/services/taskFiltering';
 import { validateCreateTaskInput } from '../../src/domain/services/taskValidation';
-import { getInitialSeedTasks } from '../../src/infrastructure/repositories/taskRepository';
+import { getInitialSeedTasks, TaskRepository } from '../../src/infrastructure/repositories/taskRepository';
 import type { Recurrence } from '../../src/domain/entities/task';
 import type { Goal, TimeSession } from '../../src/domain/entities/productivity';
 import { taskAlerts } from '../../src/domain/services/reminderPlanning';
@@ -46,11 +46,19 @@ test('Contextual priorities are bounded, deterministic and react to energy/conte
   assert.equal(inferEnergy(Array.from({ length: 3 }, () => ({ ...task, completedAt: new Date('2026-10-17T23:00:00').toISOString(), difficulty: 5 })), new Date('2026-10-18T23:00:00')), 'high');
 });
 
-test('Search combines formatted notes, comments, tags, dates, folders and multiple projects', () => {
+test('Search combines formatted notes, comments, tags, dates, folders and multiple projects using local search index', async () => {
   const task = { ...getInitialSeedTasks()[0], notes: '**Alquimia**', comments: 'Biblioteca', tags: [{ name: 'Leitura', color: '#123456' }], projectIds: ['second'], folder: 'Estudos', createdAt: '2026-10-01T12:00:00Z', dueDate: '2026-10-20', important: true, urgent: false };
-  assert.equal(filterTasks([task], { searchQuery: 'biblioteca', projectId: 'second', tag: 'Leitura', createdFrom: '2026-10-01', createdTo: '2026-10-01', dueTo: '2026-10-21', folder: 'Estudos', quadrant: '01' }).length, 1);
-  assert.equal(filterTasks([task], { searchQuery: 'ALQUIMIA' }).length, 1);
-  assert.equal(filterTasks([task], { dueFrom: '2026-10-21' }).length, 0);
+  const index = buildTaskSearchIndex([task]);
+  assert.equal(searchTasksWithIndex(index, 'alquimia').has(task.id), true);
+  assert.equal(filterTasks([task], { searchQuery: 'biblioteca', projectId: 'second', tag: 'Leitura', createdFrom: '2026-10-01', createdTo: '2026-10-01', dueTo: '2026-10-21', folder: 'Estudos', quadrant: '01' }, index).length, 1);
+  assert.equal(filterTasks([task], { searchQuery: 'ALQUIMIA' }, index).length, 1);
+  assert.equal(filterTasks([task], { dueFrom: '2026-10-21' }, index).length, 0);
+
+  const repo = new TaskRepository(null);
+  const created = await repo.createTask({ title: 'Revisão de código', category: 'Trabalho', priority: 'Alta', estimatedMinutes: 30 });
+  const withComment = await repo.addTaskComment(created.id, 'Discutir refatoração do módulo de autenticação', 'João');
+  assert.equal(withComment.commentEntries?.length, 1);
+  assert.equal(filterTasks([withComment], { searchQuery: 'refatoracao' }).length, 1);
 });
 
 test('Timers derive elapsed time from timestamps, clamp focus deadlines and preserve parallel time', () => {
@@ -77,6 +85,30 @@ test('XP does not reward skipped occurrences and hierarchical goals count each l
   assert.equal(goalProgress(goals[0], goals, [t]).completed, 1);
   assert.equal(achievements([{ ...t, skipped: true }]).xp, 0);
   assert.equal(achievements([t]).today, 1);
+});
+
+test('Completion feedback refines future time estimates and strategic goals break down into quarterly, monthly and daily tasks', async () => {
+  const baseTask = getInitialSeedTasks()[0];
+  const history = [
+    { ...baseTask, status: 'done' as const, category: 'Estudos' as const, priority: 'Alta' as const, estimatedMinutes: 30, actualMinutes: 45, difficulty: 4, completedAt: '2026-10-10T10:00:00Z' },
+    { ...baseTask, id: 'task-h2', status: 'done' as const, category: 'Estudos' as const, priority: 'Alta' as const, estimatedMinutes: 30, actualMinutes: 45, difficulty: 4, completedAt: '2026-10-11T10:00:00Z' },
+  ];
+  const refined = refineEstimateFromHistory(history, 'Estudos', 'Alta', 30);
+  assert.equal(refined.sampleCount, 2);
+  assert.ok(refined.suggestedMinutes > 30, 'Should refine upward when actualMinutes > estimatedMinutes and difficulty is high');
+
+  const repo = new TaskRepository(null);
+  const annualGoal = await repo.saveGoal({ title: 'Dominar Arquitetura Mobile', period: 'year', target: 12, dueDate: '2026-12-31' });
+  const plan = generateGoalBreakdownPlan(annualGoal, '2026-01-01');
+  assert.ok(plan.childGoals.some(g => g.period === 'quarter'));
+  assert.ok(plan.childGoals.some(g => g.period === 'month'));
+  assert.ok(plan.dailyTasks.length >= 4);
+
+  const breakdownResult = await repo.breakdownGoal(annualGoal.id, '2026-01-01');
+  assert.equal(breakdownResult.createdGoals.length, 16);
+  assert.equal(breakdownResult.createdTasks.length, 12);
+  const state = await repo.getState();
+  assert.ok(state.tasks.some(t => t.goalId && breakdownResult.createdGoals.some(g => g.id === t.goalId)));
 });
 
 test('Extended runtime validation rejects malformed rules, reminders and metadata', () => {

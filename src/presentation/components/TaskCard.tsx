@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
-import { Task, TaskStatus } from '../../domain/entities/task';
+import { Task, TaskStatus, Subtask } from '../../domain/entities/task';
 import { PrioritizedTask } from '../../domain/services/prioritization';
 import { formatDueDisplay, isTaskOverdue } from '../../shared/utils/dateUtils';
 import { colors } from '../theme/colors';
@@ -12,6 +12,7 @@ import { AttachmentItem } from './AttachmentFields';
 interface TaskCardProps {
   readOnly?: boolean;
   onShare?: (task: Task) => void;
+  onFocusFullScreen?: (task: Task) => void;
   projectName?: string;
   onToggleSubtask?: (id: string, subId: string) => void;
   onMove?: (id: string, status: TaskStatus) => void;
@@ -26,8 +27,22 @@ interface TaskCardProps {
   isArchiveView?: boolean;
 }
 
+function getSubtaskDepth(subtask: Subtask, all: Subtask[]): number {
+  let depth = 0;
+  let current = subtask.parentId;
+  const seen = new Set<string>([subtask.id]);
+  while (current && !seen.has(current)) {
+    seen.add(current);
+    const parent = all.find(s => s.id === current);
+    if (!parent) break;
+    depth++;
+    current = parent.parentId;
+  }
+  return depth;
+}
+
 export function TaskCard({
-  readOnly = false, onShare,
+  readOnly = false, onShare, onFocusFullScreen,
   projectName,
   onToggleSubtask,
   onMove,
@@ -72,6 +87,8 @@ export function TaskCard({
         return styles.priorityLowText;
     }
   };
+
+  const hasNotesOrComments = Boolean(task.notes || task.comments || (task.commentEntries && task.commentEntries.length > 0));
 
   return (
     <View style={[styles.card, overdue && styles.cardOverdue, isDone && styles.cardDone]}>
@@ -129,17 +146,61 @@ export function TaskCard({
           {!!task.folder && <Text style={styles.description}>Pasta: {task.folder}</Text>}
           {!!task.recurrence && <Text style={styles.description}>↻ Recorrente {task.skipped ? '· ocorrência pulada' : ''}</Text>}
           <View style={styles.metaChips}>{task.tags?.map(tag => <View key={tag.name} style={[styles.chip, { borderWidth: 2, borderColor: tag.color, backgroundColor: colors.cardPaper }]}><Text style={styles.chipText}>{tag.name}</Text></View>)}</View>
-          {!!(task.notes || task.comments) && <><Pressable accessibilityRole="button" onPress={() => setNotesOpen(!notesOpen)}><Text style={styles.actionText}>{notesOpen ? '− Ocultar notas' : '+ Notas e comentários'}</Text></Pressable>{notesOpen && <View><FormattedNotes value={task.notes ?? ''} /><Text style={styles.description}>{task.comments}</Text></View>}</>}
+          {hasNotesOrComments && (
+            <>
+              <Pressable accessibilityRole="button" onPress={() => setNotesOpen(!notesOpen)}>
+                <Text style={styles.actionText}>
+                  {notesOpen ? '− Ocultar notas' : `+ Notas e comentários${task.commentEntries?.length ? ` (${task.commentEntries.length})` : ''}`}
+                </Text>
+              </Pressable>
+              {notesOpen && (
+                <View>
+                  {!!task.notes && <FormattedNotes value={task.notes} />}
+                  {task.commentEntries && task.commentEntries.length > 0 ? (
+                    <View style={{ marginTop: 6 }}>
+                      {task.commentEntries.map(c => (
+                        <View key={c.id} style={{ paddingVertical: 4, borderTopWidth: 1, borderTopColor: colors.line }}>
+                          <Text style={[styles.chipText, { color: colors.muted }]}>{c.author} · {new Date(c.createdAt).toLocaleString()}</Text>
+                          <Text style={styles.description}>{c.text}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : (
+                    !!task.comments && <Text style={styles.description}>{task.comments}</Text>
+                  )}
+                </View>
+              )}
+            </>
+          )}
           {task.subtasks.length > 0 && (
             <View>
               <Pressable accessibilityRole="button" accessibilityLabel={`Subtarefas de ${task.title}`} onPress={() => setExpanded(!expanded)}>
                 <Text style={styles.actionText}>{expanded ? '−' : '+'} {task.subtasks.filter(s => s.completed).length} de {task.subtasks.length} subtarefas</Text>
               </Pressable>
-              {expanded && task.subtasks.map(s => (
-                <Pressable key={s.id} accessibilityRole="checkbox" accessibilityState={{ checked: s.completed }} accessibilityLabel={s.title} disabled={isArchiveView || readOnly} onPress={() => onToggleSubtask?.(task.id, s.id)} style={styles.actionButton}>
-                  <Text style={styles.description}>{s.completed ? '✓' : '○'} {s.title}</Text>
-                </Pressable>
-              ))}
+              {expanded && task.subtasks.map(s => {
+                const depth = getSubtaskDepth(s, task.subtasks);
+                const subStatus = s.status ?? (s.completed ? 'done' : 'todo');
+                const statusLabel = subStatus === 'done' ? 'Concluída' : subStatus === 'in_progress' ? 'Fazendo' : 'A fazer';
+                return (
+                  <Pressable
+                    key={s.id}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: s.completed }}
+                    accessibilityLabel={s.title}
+                    disabled={isArchiveView || readOnly}
+                    onPress={() => onToggleSubtask?.(task.id, s.id)}
+                    style={[styles.actionButton, { marginLeft: depth * 16 }]}
+                  >
+                    <Text style={styles.description}>
+                      {depth > 0 ? '↳ ' : ''}{s.completed ? '✓' : subStatus === 'in_progress' ? '◐' : '○'} {s.title}
+                      {' '}
+                      <Text style={{ fontSize: 11, color: colors.muted }}>
+                        [{statusLabel}{s.dueDate ? ` · Prazo: ${s.dueDate}` : ''}]
+                      </Text>
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
           )}
           {/* Prioritization suggestion badge */}
@@ -195,7 +256,8 @@ export function TaskCard({
                 <Text style={styles.actionText}>✎ Editar</Text>
               </Pressable>
             )}
-            {(onArchive || onShare || onMove) && <Pressable accessibilityRole="button" accessibilityLabel={`Mais ações para ${task.title}`} accessibilityState={{ expanded: actionsOpen }} style={styles.actionButton} onPress={() => setActionsOpen(!actionsOpen)}><Text style={styles.actionText}>{actionsOpen ? '− Menos' : '··· Mais'}</Text></Pressable>}
+            {(onArchive || onShare || onMove || onFocusFullScreen) && <Pressable accessibilityRole="button" accessibilityLabel={`Mais ações para ${task.title}`} accessibilityState={{ expanded: actionsOpen }} style={styles.actionButton} onPress={() => setActionsOpen(!actionsOpen)}><Text style={styles.actionText}>{actionsOpen ? '− Menos' : '··· Mais'}</Text></Pressable>}
+            {actionsOpen && onFocusFullScreen && <Pressable accessibilityRole="button" accessibilityLabel={`Ver ${task.title} em tela cheia`} style={styles.actionButton} onPress={() => onFocusFullScreen(task)}><Text style={styles.actionText}>⛶ Tela cheia</Text></Pressable>}
             {actionsOpen && onShare && <Pressable accessibilityRole="button" accessibilityLabel={`Compartilhar ${task.title}`} style={styles.actionButton} onPress={() => onShare(task)}><Text style={styles.actionText}>↗ Compartilhar</Text></Pressable>}
             {actionsOpen && onArchive && (
               <Pressable

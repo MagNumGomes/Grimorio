@@ -11,6 +11,7 @@ export interface Goal {
   parentId?: string; target: number; dueDate: string; updatedAt: string;
 }
 export interface Preferences {
+  folders?: string[];
   theme: 'arcane' | 'forest' | 'ocean'; nightMode: 'off' | 'on' | 'auto';
   nightStart: number; nightEnd: number; density: 'comfortable' | 'compact';
   layout: 'list' | 'kanban' | 'matrix'; dailyGoal: number;
@@ -23,10 +24,12 @@ export const defaultPreferences: Preferences = {
   focusMinutes: 50, breakMinutes: 10, autoTimer: false, updatedAt: '1970-01-01T00:00:00.000Z',
 };
 export interface Snapshot {
+  completionHistory?: CompletionRecord[];
   version: 2; tasks: Task[]; projects: Project[]; templates: TaskTemplate[];
   sessions: TimeSession[]; goals: Goal[]; preferences: Preferences;
   tombstones: Record<string, string>;
 }
+export interface CompletionRecord { id: string; taskId: string; task: Task; updatedAt: string }
 export interface SyncConflict { id: string; collection: string; entityId: string; local: unknown; remote: unknown; resolvedAt: string }
 export interface AppState extends Snapshot {
   undo: Snapshot[]; redo: Snapshot[]; conflicts: SyncConflict[];

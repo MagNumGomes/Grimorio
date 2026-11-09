@@ -1,8 +1,8 @@
-﻿import test from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert';
 import { TaskRepository } from '../../src/infrastructure/repositories/taskRepository';
 import { validateCreateProjectInput } from '../../src/domain/services/taskValidation';
-import { calculateProjectProgress, getAllProjectsProgress } from '../../src/domain/services/projectService';
+import { calculateProjectProgress, getAllProjectsProgress, getAllCategoriesProgress } from '../../src/domain/services/projectService';
 import type { Task, Project } from '../../src/domain/entities/task';
 
 test('Projects (US04) - Input validation', () => {
@@ -134,4 +134,11 @@ test('Projects (US04) - Repository CRUD & Task Unlinking', async () => {
   const tasksAfter = await repo.getTasks();
   const unlinkedTask = tasksAfter.find((t) => t.id === taskWithProject.id);
   assert.strictEqual(unlinkedTask?.projectId, undefined, 'Deleting project should unlink task');
+
+  // Move task between folders (R39) and calculate category progress (R56)
+  const movedTask = await repo.moveTaskToFolder(taskWithProject.id, 'Faculdade');
+  assert.strictEqual(movedTask.folder, 'Faculdade');
+  const categoriesProg = getAllCategoriesProgress(await repo.getTasks());
+  const estudosProg = categoriesProg.find(c => c.category === 'Estudos');
+  assert.ok(estudosProg && estudosProg.totalTasks >= 1);
 });

@@ -16,6 +16,7 @@ import {
   Task,
   TaskPriority,
   TaskCategory,
+  TaskStatus,
   CreateTaskDTO,
   UpdateTaskDTO,
   Project,
@@ -23,11 +24,11 @@ import {
   TaskDetails,
 } from '../../domain/entities/task';
 import type { Goal } from '../../domain/entities/productivity';
+import { refineEstimateFromHistory } from '../../domain/services/productivity';
 import { TaskDetailsFields } from './TaskDetailsFields';
-import { Action } from './ProductivityControls';
+import { Action, Choices, Field } from './ProductivityControls';
 import { useColors, useThemeStyles } from '../theme/ThemeProvider';
 import { AttachmentFields } from './AttachmentFields';
-import { Field } from './ProductivityControls';
 import type { Attachment } from '../../domain/entities/capture';
 import {
   VALID_PRIORITIES,
@@ -57,6 +58,7 @@ interface TaskFormModalProps {
 }
 
 const EFFORT_PRESETS = [15, 30, 45, 60, 90, 120];
+const makeSubId = () => `subtask-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
 export function TaskFormModal({
   initialValues, shared = false,
@@ -70,7 +72,7 @@ export function TaskFormModal({
 }: TaskFormModalProps) {
   const styles = useThemeStyles(baseStyles);
   const colors = useColors();
-  const [details, setDetails] = useState<TaskDetails>(() => taskToEdit ? { notes: taskToEdit.notes, comments: taskToEdit.comments, tags: taskToEdit.tags, energy: taskToEdit.energy, context: taskToEdit.context, important: taskToEdit.important, urgent: taskToEdit.urgent, folder: taskToEdit.folder, projectIds: taskToEdit.projectIds, recurrence: taskToEdit.recurrence, reminderMinutes: taskToEdit.reminderMinutes, locationReminder: taskToEdit.locationReminder, actualMinutes: taskToEdit.actualMinutes, difficulty: taskToEdit.difficulty, goalId: taskToEdit.goalId } : {});
+  const [details, setDetails] = useState<TaskDetails>(() => taskToEdit ? { notes: taskToEdit.notes, comments: taskToEdit.comments, commentEntries: taskToEdit.commentEntries, tags: taskToEdit.tags, energy: taskToEdit.energy, context: taskToEdit.context, important: taskToEdit.important, urgent: taskToEdit.urgent, folder: taskToEdit.folder, projectIds: taskToEdit.projectIds, recurrence: taskToEdit.recurrence, reminderMinutes: taskToEdit.reminderMinutes, locationReminder: taskToEdit.locationReminder, actualMinutes: taskToEdit.actualMinutes, difficulty: taskToEdit.difficulty, goalId: taskToEdit.goalId } : {});
   const isEditing = Boolean(taskToEdit);
   const [attachments, setAttachments] = useState<Attachment[]>(taskToEdit?.attachments ?? initialValues?.attachments ?? []);
   const [captureBusy, setCaptureBusy] = useState(false);
@@ -79,6 +81,8 @@ export function TaskFormModal({
   const [projectId, setProjectId] = useState<string | null>(null);
   const [subtasks, setSubtasks] = useState<SubtaskInput[]>([]);
   const [subtaskTitle, setSubtaskTitle] = useState('');
+  const [subtaskDueDate, setSubtaskDueDate] = useState('');
+  const [subtaskParentId, setSubtaskParentId] = useState('');
   const [description, setDescription] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [dueTime, setDueTime] = useState('');
@@ -94,10 +98,15 @@ export function TaskFormModal({
 
   useEffect(() => {
     setAttachments(taskToEdit?.attachments ?? initialValues?.attachments ?? []);
-    setDetails(taskToEdit ? { notes: taskToEdit.notes, comments: taskToEdit.comments, tags: taskToEdit.tags, energy: taskToEdit.energy, context: taskToEdit.context, important: taskToEdit.important, urgent: taskToEdit.urgent, folder: taskToEdit.folder, projectIds: taskToEdit.projectIds, recurrence: taskToEdit.recurrence, reminderMinutes: taskToEdit.reminderMinutes, locationReminder: taskToEdit.locationReminder, actualMinutes: taskToEdit.actualMinutes, difficulty: taskToEdit.difficulty, goalId: taskToEdit.goalId } : {});
+    setDetails(taskToEdit ? { notes: taskToEdit.notes, comments: taskToEdit.comments, commentEntries: taskToEdit.commentEntries, tags: taskToEdit.tags, energy: taskToEdit.energy, context: taskToEdit.context, important: taskToEdit.important, urgent: taskToEdit.urgent, folder: taskToEdit.folder, projectIds: taskToEdit.projectIds, recurrence: taskToEdit.recurrence, reminderMinutes: taskToEdit.reminderMinutes, locationReminder: taskToEdit.locationReminder, actualMinutes: taskToEdit.actualMinutes, difficulty: taskToEdit.difficulty, goalId: taskToEdit.goalId } : {});
     setProjectId(taskToEdit?.projectId ?? initialProjectId ?? null);
-    setSubtasks(taskToEdit?.subtasks.map(s => ({ ...s })) ?? initialValues?.subtasks ?? []);
+    setSubtasks(
+      taskToEdit?.subtasks.map(s => ({ ...s, id: s.id ?? makeSubId() })) ??
+      (initialValues?.subtasks ?? []).map(s => ({ ...s, id: s.id ?? makeSubId() }))
+    );
     setSubtaskTitle('');
+    setSubtaskDueDate('');
+    setSubtaskParentId('');
     if (taskToEdit) {
       setTitle(taskToEdit.title);
       setDescription(taskToEdit.description || '');
@@ -114,15 +123,24 @@ export function TaskFormModal({
         setCustomEffort(String(taskToEdit.estimatedMinutes));
       }
     } else {
+      const initCat = initialValues?.category ?? 'Estudos';
+      const initPrio = initialValues?.priority ?? 'Média';
+      const refined = refineEstimateFromHistory(history, initCat, initPrio, initialValues?.estimatedMinutes ?? 30);
+      const defaultMins = initialValues?.estimatedMinutes ?? refined.suggestedMinutes;
       setTitle(initialValues?.title ?? '');
       setDescription(initialValues?.description ?? '');
       setDueDate(initialValues?.dueDate ?? getTodayDateString());
       setDueTime(initialValues?.dueTime ?? '18:00');
-      setPriority(initialValues?.priority ?? 'Média');
-      setCategory(initialValues?.category ?? 'Estudos');
-      setEstimatedMinutes(initialValues?.estimatedMinutes ?? 30);
-      setIsCustomEffort(false);
-      setCustomEffort('');
+      setPriority(initPrio);
+      setCategory(initCat);
+      setEstimatedMinutes(defaultMins);
+      if (EFFORT_PRESETS.includes(defaultMins)) {
+        setIsCustomEffort(false);
+        setCustomEffort('');
+      } else {
+        setIsCustomEffort(true);
+        setCustomEffort(String(defaultMins));
+      }
     }
     setErrors({});
     setGeneralError(null);
@@ -175,11 +193,33 @@ export function TaskFormModal({
     }
   };
 
+  const refinedSuggestion = refineEstimateFromHistory(history, category, priority, 30);
+
+  const cycleSubtaskStatus = (current?: TaskStatus, completed?: boolean): { status: TaskStatus; completed: boolean } => {
+    const st = current ?? (completed ? 'done' : 'todo');
+    const next: TaskStatus = st === 'todo' ? 'in_progress' : st === 'in_progress' ? 'done' : 'todo';
+    return { status: next, completed: next === 'done' };
+  };
+
   const handleSubmit = async () => {
     setGeneralError(null);
     if (captureBusy) { setGeneralError('Finalize a gravação ou o anexo antes de salvar.'); return; }
 
     const minutes = isCustomEffort ? parseInt(customEffort, 10) : estimatedMinutes;
+
+    const finalSubtasks: SubtaskInput[] = subtaskTitle.trim()
+      ? [
+          ...subtasks,
+          {
+            id: makeSubId(),
+            title: subtaskTitle.trim(),
+            completed: false,
+            status: 'todo',
+            dueDate: subtaskDueDate.trim() || undefined,
+            parentId: subtaskParentId || undefined,
+          },
+        ]
+      : subtasks;
 
     const payload: CreateTaskDTO | UpdateTaskDTO = {
       ...details,
@@ -189,7 +229,7 @@ export function TaskFormModal({
       dueDate: dueDate.trim(),
       dueTime: dueTime.trim(),
       projectId: projectId ?? (isEditing ? null : undefined),
-      subtasks: subtaskTitle.trim() ? [...subtasks, { title: subtaskTitle.trim(), completed: false }] : subtasks,
+      subtasks: finalSubtasks,
       priority,
       category,
       estimatedMinutes: minutes,
@@ -447,7 +487,7 @@ export function TaskFormModal({
                 </View>
               </View>
 
-              <FormSection title="Projeto e checklist" description={`${subtasks.length} passos · organize o caminho até a conclusão`} initiallyOpen={!!initialValues?.subtasks?.length}>
+              <FormSection title="Projeto, subtarefas aninhadas e checklist" description={`${subtasks.length} passos · com status, prazos e hierarquia`} initiallyOpen={!!initialValues?.subtasks?.length}>
               <View style={styles.fieldGroup}>
                 <Text style={styles.label}>Projeto</Text>
                 <View style={styles.effortRow}>
@@ -459,16 +499,99 @@ export function TaskFormModal({
                 </View>
               </View>
               <View style={styles.fieldGroup}>
-                <Text style={styles.label}>Checklist</Text>
-                {subtasks.map((subtask, index) => (
-                  <View key={subtask.id ?? `new-${index}`} style={styles.dateTimeRow}>
-                    <Pressable style={styles.smallControl} accessibilityRole="checkbox" accessibilityState={{ checked: !!subtask.completed }} accessibilityLabel={`Concluir ${subtask.title}`} onPress={() => setSubtasks(items => items.map((s, i) => i === index ? { ...s, completed: !s.completed } : s))}><Text style={styles.label}>{subtask.completed ? '✓' : '○'}</Text></Pressable>
-                    <TextInput accessibilityLabel={`Título da subtarefa ${index + 1}`} style={[styles.input, { flex: 1 }]} maxLength={120} value={subtask.title} onChangeText={value => setSubtasks(items => items.map((s, i) => i === index ? { ...s, title: value } : s))} />
-                    <Pressable style={styles.smallControl} accessibilityRole="button" accessibilityLabel={`Remover ${subtask.title}`} onPress={() => setSubtasks(items => items.filter((_, i) => i !== index))}><Text style={styles.label}>×</Text></Pressable>
-                  </View>
-                ))}
+                <Text style={styles.label}>Subtarefas e Checklist</Text>
+                {subtasks.map((subtask, index) => {
+                  const st = subtask.status ?? (subtask.completed ? 'done' : 'todo');
+                  const parentSub = subtask.parentId ? subtasks.find(s => s.id === subtask.parentId) : undefined;
+                  return (
+                    <View key={subtask.id ?? `new-${index}`} style={{ marginBottom: 10, paddingLeft: parentSub ? 14 : 0, borderLeftWidth: parentSub ? 2 : 0, borderLeftColor: colors.line }}>
+                      {parentSub && <Text style={styles.subLabel}>↳ Subtarefa de: {parentSub.title}</Text>}
+                      <View style={styles.dateTimeRow}>
+                        <Pressable
+                          style={styles.smallControl}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: !!subtask.completed }}
+                          accessibilityLabel={`Alternar status de ${subtask.title}`}
+                          onPress={() =>
+                            setSubtasks(items =>
+                              items.map((s, i) => (i === index ? { ...s, ...cycleSubtaskStatus(s.status, s.completed) } : s))
+                            )
+                          }
+                        >
+                          <Text style={styles.label}>{st === 'done' ? '✓' : st === 'in_progress' ? '◐' : '○'}</Text>
+                        </Pressable>
+                        <TextInput
+                          accessibilityLabel={`Título da subtarefa ${index + 1}`}
+                          style={[styles.input, { flex: 1 }]}
+                          maxLength={120}
+                          value={subtask.title}
+                          onChangeText={value => setSubtasks(items => items.map((s, i) => (i === index ? { ...s, title: value } : s)))}
+                        />
+                        <Pressable
+                          style={styles.smallControl}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Remover ${subtask.title}`}
+                          onPress={() => {
+                            const removedId = subtask.id;
+                            setSubtasks(items => items.filter((s, i) => i !== index && (!removedId || s.parentId !== removedId)));
+                          }}
+                        >
+                          <Text style={styles.label}>×</Text>
+                        </Pressable>
+                      </View>
+                      <View style={[styles.dateTimeRow, { marginTop: 4, alignItems: 'center' }]}>
+                        <View style={{ flex: 1 }}>
+                          <DateTimeField
+                            label={`Prazo de ${subtask.title}`}
+                            value={subtask.dueDate ?? ''}
+                            onChange={val => setSubtasks(items => items.map((s, i) => (i === index ? { ...s, dueDate: val || undefined } : s)))}
+                          />
+                        </View>
+                        <Text style={styles.subLabel}>
+                          Status: {st === 'done' ? 'Concluído' : st === 'in_progress' ? 'Fazendo' : 'A fazer'}
+                        </Text>
+                      </View>
+                    </View>
+                  );
+                })}
                 <TextInput accessibilityLabel="Nova subtarefa" placeholder="Nova subtarefa" placeholderTextColor={colors.muted} value={subtaskTitle} maxLength={120} style={styles.input} onChangeText={setSubtaskTitle} />
-                <Pressable style={{ minHeight: 48, justifyContent: 'center' }} accessibilityRole="button" disabled={!subtaskTitle.trim()} onPress={() => { setSubtasks(items => [...items, { title: subtaskTitle.trim(), completed: false }]); setSubtaskTitle(''); }}><Text style={styles.label}>+ Adicionar subtarefa</Text></Pressable>
+                <View style={{ marginTop: 8 }}>
+                  <Text style={styles.subLabel}>Prazo da nova subtarefa (opcional)</Text>
+                  <DateTimeField label="Prazo da subtarefa" value={subtaskDueDate} onChange={setSubtaskDueDate} />
+                </View>
+                {subtasks.length > 0 && (
+                  <View style={{ marginTop: 8 }}>
+                    <Choices
+                      label="Aninhar dentro de outra subtarefa (opcional)"
+                      value={subtaskParentId}
+                      options={[['', 'Nível raiz (principal)'], ...subtasks.filter(s => s.id).map(s => [s.id!, s.title] as const)]}
+                      onChange={setSubtaskParentId}
+                    />
+                  </View>
+                )}
+                <Pressable
+                  style={{ minHeight: 48, justifyContent: 'center' }}
+                  accessibilityRole="button"
+                  disabled={!subtaskTitle.trim()}
+                  onPress={() => {
+                    setSubtasks(items => [
+                      ...items,
+                      {
+                        id: makeSubId(),
+                        title: subtaskTitle.trim(),
+                        completed: false,
+                        status: 'todo',
+                        dueDate: subtaskDueDate.trim() || undefined,
+                        parentId: subtaskParentId || undefined,
+                      },
+                    ]);
+                    setSubtaskTitle('');
+                    setSubtaskDueDate('');
+                    setSubtaskParentId('');
+                  }}
+                >
+                  <Text style={styles.label}>+ Adicionar subtarefa</Text>
+                </Pressable>
                 {errors.subtasks && <Text style={styles.fieldErrorText}>{errors.subtasks}</Text>}
               </View>
               </FormSection>
@@ -477,6 +600,24 @@ export function TaskFormModal({
                 <Text style={styles.label}>
                   Esforço Estimado (minutos) <Text style={styles.requiredMark}>*</Text>
                 </Text>
+                {refinedSuggestion.sampleCount > 0 && (
+                  <View style={{ marginBottom: 10 }}>
+                    <Text style={styles.subLabel}>✦ {refinedSuggestion.explanation}</Text>
+                    {refinedSuggestion.suggestedMinutes !== estimatedMinutes && (
+                      <Action
+                        label={`Aplicar estimativa refinada (${refinedSuggestion.suggestedMinutes} min)`}
+                        onPress={() => {
+                          if (EFFORT_PRESETS.includes(refinedSuggestion.suggestedMinutes)) {
+                            handleEffortSelect(refinedSuggestion.suggestedMinutes);
+                          } else {
+                            setIsCustomEffort(true);
+                            handleCustomEffortChange(String(refinedSuggestion.suggestedMinutes));
+                          }
+                        }}
+                      />
+                    )}
+                  </View>
+                )}
                 <View style={styles.effortRow}>
                   {EFFORT_PRESETS.map((mins) => {
                     const isSelected = !isCustomEffort && estimatedMinutes === mins;

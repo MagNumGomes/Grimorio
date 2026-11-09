@@ -1,11 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Task, Project, CreateTaskDTO, UpdateTaskDTO, CreateProjectDTO, TaskStatus, SubtaskInput, Subtask } from '../../domain/entities/task';
-import { validateCreateTaskInput, validateUpdateTaskInput, validateCreateProjectInput, type ValidationResult } from '../../domain/services/taskValidation';
+import type { Task, Project, CreateTaskDTO, UpdateTaskDTO, CreateProjectDTO, TaskStatus, SubtaskInput, Subtask, TaskCommentEntry } from '../../domain/entities/task';
+import { validateCreateTaskInput, validateUpdateTaskInput, validateCreateProjectInput, deriveTaskStatusFromSubtasks, type ValidationResult } from '../../domain/services/taskValidation';
 import { getTodayDateString, formatToDateString } from '../../shared/utils/dateUtils';
 import { defaultPreferences, type AppState, type Snapshot, type Preferences, type TimeSession, type Goal } from '../../domain/entities/productivity';
 import { normalizeExtras, snapshot } from '../../domain/services/stateValidation';
 import { nextOccurrence } from '../../domain/services/recurrence';
-import { sessionMinutes } from '../../domain/services/productivity';
+import { sessionMinutes, generateGoalBreakdownPlan } from '../../domain/services/productivity';
 import { collections, mergeSnapshots } from '../../domain/services/synchronization';
 
 // One document makes project deletion + task unlinking a single storage write.
@@ -136,8 +136,21 @@ export class TaskRepository {
   private subtasks(inputs: SubtaskInput[], existing: Subtask[] = []): Subtask[] {
     return inputs.map(input => {
       const previous = input.id ? existing.find(s => s.id === input.id) : undefined;
-      if (input.id && !previous) throw new Error('Subtarefa não encontrada.');
-      return { id: previous?.id ?? id('subtask'), title: input.title.trim(), completed: input.completed ?? previous?.completed ?? false, createdAt: previous?.createdAt ?? now() };
+      const completed = input.status !== undefined
+        ? input.status === 'done'
+        : (input.completed ?? previous?.completed ?? false);
+      const status: TaskStatus = input.status ?? (completed ? 'done' : (previous?.status === 'in_progress' ? 'in_progress' : 'todo'));
+      const dueDate = input.dueDate !== undefined ? (input.dueDate.trim() || undefined) : previous?.dueDate;
+      const parentId = input.parentId !== undefined ? (input.parentId.trim() || undefined) : previous?.parentId;
+      return {
+        id: previous?.id ?? input.id ?? id('subtask'),
+        title: input.title.trim(),
+        completed,
+        status,
+        ...(dueDate ? { dueDate } : {}),
+        ...(parentId ? { parentId } : {}),
+        createdAt: previous?.createdAt ?? now(),
+      };
     });
   }
   createTask(dto: CreateTaskDTO): Promise<Task> {
@@ -147,6 +160,7 @@ export class TaskRepository {
       const task: Task = { ...dto, id: id('task'), title: dto.title.trim(), description: dto.description?.trim() ?? '', dueDate: dto.dueDate?.trim() || undefined, dueTime: dto.dueTime?.trim() || undefined, status, archived: false, createdAt: now(), updatedAt: now(), completedAt: status === 'done' ? now() : undefined, subtasks: this.subtasks(dto.subtasks ?? []) };
       if (task.recurrence) { task.seriesId = task.id; task.occurrenceDate = task.dueDate; }
       state.tasks.unshift(task);
+      this.recordCompletion(state, task);
       return task;
     });
   }
@@ -169,7 +183,7 @@ export class TaskRepository {
     if (dto.archived !== undefined) task.archived = dto.archived;
     if (dto.projectId !== undefined) task.projectId = dto.projectId ?? undefined;
     if (dto.subtasks !== undefined) task.subtasks = this.subtasks(dto.subtasks, task.subtasks);
-    for (const key of ['attachments', 'notes', 'comments', 'tags', 'energy', 'context', 'important', 'urgent', 'folder', 'projectIds', 'recurrence', 'reminderMinutes', 'locationReminder', 'actualMinutes', 'difficulty', 'goalId'] as const) {
+    for (const key of ['attachments', 'notes', 'comments', 'commentEntries', 'tags', 'energy', 'context', 'important', 'urgent', 'folder', 'projectIds', 'recurrence', 'reminderMinutes', 'locationReminder', 'actualMinutes', 'difficulty', 'goalId'] as const) {
       if (dto[key] !== undefined) Object.assign(task, { [key]: clone(dto[key]) });
     }
     if (task.recurrence && !task.dueDate) throw new Error('Uma tarefa recorrente precisa de prazo.');
@@ -181,24 +195,87 @@ export class TaskRepository {
       if (task.status === 'done' && previousStatus !== 'done') this.advanceRecurrence(state, task);
     }
     task.updatedAt = now();
+    this.recordCompletion(state, task);
     return task;
+  }
+  private recordCompletion(state: State, task: Task) {
+    if (task.status !== 'done' || !task.completedAt || task.skipped) return;
+    const record = { id: `${task.id}:${task.completedAt}`, taskId: task.id, task: clone(task), updatedAt: task.updatedAt };
+    state.completionHistory = [...(state.completionHistory ?? []).filter(r => r.id !== record.id), record];
   }
   updateTask(taskId: string, dto: UpdateTaskDTO): Promise<Task> { return this.mutate(state => this.update(state, taskId, dto)); }
   toggleTaskStatus(taskId: string): Promise<Task> { return this.mutate(state => this.update(state, taskId, { status: this.task(state, taskId).status === 'done' ? 'todo' : 'done' })); }
-  addSubtask(taskId: string, title: string): Promise<Task> { return this.mutate(state => this.update(state, taskId, { subtasks: [...this.task(state, taskId).subtasks, { title }] })); }
+  addSubtask(taskId: string, title: string, options?: { dueDate?: string; parentId?: string; status?: TaskStatus }): Promise<Task> {
+    return this.mutate(state => {
+      const task = this.task(state, taskId);
+      const nextSubtasks: SubtaskInput[] = [
+        ...task.subtasks,
+        {
+          title,
+          dueDate: options?.dueDate,
+          parentId: options?.parentId,
+          status: options?.status ?? 'todo',
+          completed: options?.status === 'done',
+        },
+      ];
+      const nextStatus = deriveTaskStatusFromSubtasks(nextSubtasks, task.status);
+      return this.update(state, taskId, { subtasks: nextSubtasks, status: nextStatus });
+    });
+  }
   toggleSubtask(taskId: string, subtaskId: string): Promise<Task> {
     return this.mutate(state => {
       const task = this.task(state, taskId);
-      if (!task.subtasks.some(s => s.id === subtaskId)) throw new Error('Subtarefa não encontrada.');
-      return this.update(state, taskId, { subtasks: task.subtasks.map(s => s.id === subtaskId ? { ...s, completed: !s.completed } : s) });
+      const target = task.subtasks.find(s => s.id === subtaskId);
+      if (!target) throw new Error('Subtarefa não encontrada.');
+      const nextCompleted = !target.completed;
+      const descendantIds = new Set<string>([subtaskId]);
+      for (let i = 0; i < task.subtasks.length; i++) {
+        for (const s of task.subtasks) {
+          if (s.parentId && descendantIds.has(s.parentId)) descendantIds.add(s.id);
+        }
+      }
+      const nextSubtasks = task.subtasks.map(s =>
+        descendantIds.has(s.id)
+          ? { ...s, completed: nextCompleted, status: (nextCompleted ? 'done' : 'todo') as TaskStatus }
+          : s
+      );
+      const nextStatus = deriveTaskStatusFromSubtasks(nextSubtasks, task.status);
+      return this.update(state, taskId, { subtasks: nextSubtasks, status: nextStatus });
     });
   }
   removeSubtask(taskId: string, subtaskId: string): Promise<Task> {
     return this.mutate(state => {
       const task = this.task(state, taskId);
       if (!task.subtasks.some(s => s.id === subtaskId)) throw new Error('Subtarefa não encontrada.');
-      return this.update(state, taskId, { subtasks: task.subtasks.filter(s => s.id !== subtaskId) });
+      const removedIds = new Set<string>([subtaskId]);
+      for (let i = 0; i < task.subtasks.length; i++) {
+        for (const s of task.subtasks) {
+          if (s.parentId && removedIds.has(s.parentId)) removedIds.add(s.id);
+        }
+      }
+      const nextSubtasks = task.subtasks.filter(s => !removedIds.has(s.id));
+      const nextStatus = nextSubtasks.length > 0 ? deriveTaskStatusFromSubtasks(nextSubtasks, task.status) : task.status;
+      return this.update(state, taskId, { subtasks: nextSubtasks, status: nextStatus });
     });
+  }
+  addTaskComment(taskId: string, text: string, author = 'Você'): Promise<Task> {
+    return this.mutate(state => {
+      const task = this.task(state, taskId);
+      const trimmed = text.trim();
+      if (!trimmed) throw new Error('Informe o texto do comentário.');
+      const entry: TaskCommentEntry = {
+        id: id('comment'),
+        author: author.trim() || 'Você',
+        text: trimmed,
+        createdAt: now(),
+      };
+      const commentEntries = [...(task.commentEntries ?? []), entry];
+      const comments = commentEntries.map(c => `[${c.author}] ${c.text}`).join('\n').slice(0, 10000);
+      return this.update(state, taskId, { commentEntries, comments });
+    });
+  }
+  moveTaskToFolder(taskId: string, folder: string | undefined): Promise<Task> {
+    return this.mutate(state => this.update(state, taskId, { folder: folder?.trim() || '' }));
   }
   moveTaskKanban(taskId: string, status: TaskStatus): Promise<Task> { return this.updateTask(taskId, { status }); }
   archiveTask(taskId: string): Promise<Task> { return this.updateTask(taskId, { archived: true }); }
@@ -229,7 +306,31 @@ export class TaskRepository {
     const seriesId = task.seriesId ?? task.id;
     const nextId = `${seriesId}:${date}`;
     if (state.tasks.some(t => t.id === nextId) || state.tombstones[`tasks:${nextId}`]) return;
-    state.tasks.unshift({ ...clone(task), id: nextId, seriesId, occurrenceDate: date, dueDate: date, status: 'todo', archived: false, skipped: false, completedAt: undefined, actualMinutes: undefined, difficulty: undefined, createdAt: now(), updatedAt: now(), subtasks: task.subtasks.map(s => ({ ...s, id: id('subtask'), completed: false, createdAt: now() })) });
+    const idMap = new Map<string, string>();
+    for (const s of task.subtasks) idMap.set(s.id, id('subtask'));
+    state.tasks.unshift({
+      ...clone(task),
+      id: nextId,
+      seriesId,
+      occurrenceDate: date,
+      dueDate: date,
+      status: 'todo',
+      archived: false,
+      skipped: false,
+      completedAt: undefined,
+      actualMinutes: undefined,
+      difficulty: undefined,
+      createdAt: now(),
+      updatedAt: now(),
+      subtasks: task.subtasks.map(s => ({
+        ...s,
+        id: idMap.get(s.id)!,
+        parentId: s.parentId ? idMap.get(s.parentId) : undefined,
+        completed: false,
+        status: 'todo' as TaskStatus,
+        createdAt: now(),
+      })),
+    });
   }
   skipOccurrence(taskId: string): Promise<Task> {
     return this.mutate(state => { const task = this.task(state, taskId); if (!task.recurrence || task.status === 'done' || task.skipped) throw new Error('Selecione uma ocorrência pendente.'); task.skipped = true; task.archived = true; this.stopTaskSessions(state, taskId); task.updatedAt = now(); this.advanceRecurrence(state, task); return task; });
@@ -241,7 +342,7 @@ export class TaskRepository {
     return this.mutate(state => {
       const t = this.task(state, taskId);
       const { id: taskIdentity, createdAt, updatedAt, completedAt, archived, actualMinutes, difficulty, occurrenceDate, seriesId, skipped, status, ...fields } = t;
-      const template = { id: id('template'), name: name.trim(), updatedAt: now(), task: { ...fields, subtasks: t.subtasks.map(s => ({ title: s.title, completed: false })) } };
+      const template = { id: id('template'), name: name.trim(), updatedAt: now(), task: { ...fields, subtasks: t.subtasks.map(s => ({ id: s.id, parentId: s.parentId, title: s.title, completed: false, status: 'todo' as TaskStatus, dueDate: s.dueDate })) } };
       state.templates.push(template); return template;
     });
   }
@@ -249,6 +350,8 @@ export class TaskRepository {
     const template = (await this.getState()).templates.find(t => t.id === templateId);
     if (!template) throw new Error('Modelo inexistente.');
     const state = await this.getState(); const fields = clone(template.task);
+    const subtaskIds = new Map((fields.subtasks ?? []).filter(s => s.id).map(s => [s.id!, id('subtask')]));
+    fields.subtasks = fields.subtasks?.map(s => ({ ...s, id: s.id ? subtaskIds.get(s.id) : undefined, parentId: s.parentId ? subtaskIds.get(s.parentId) : undefined }));
     fields.projectIds = fields.projectIds?.filter(id => state.projects.some(p => p.id === id));
     if (!state.projects.some(p => p.id === fields.projectId)) fields.projectId = undefined;
     if (!state.goals.some(g => g.id === fields.goalId)) fields.goalId = null;
@@ -258,6 +361,57 @@ export class TaskRepository {
   updatePreferences(dto: Partial<Preferences>) { return this.mutate(state => { Object.assign(state.preferences, dto, { updatedAt: now() }); return state.preferences; }); }
   saveGoal(dto: Omit<Goal, 'id' | 'updatedAt'> & { id?: string }) {
     return this.mutate(state => { const goal: Goal = { ...dto, id: dto.id ?? id('goal'), updatedAt: now() }; state.goals = [...state.goals.filter(g => g.id !== goal.id), goal]; return goal; });
+  }
+  breakdownGoal(goalId: string, referenceDate = getTodayDateString()): Promise<{ createdGoals: Goal[]; createdTasks: Task[] }> {
+    return this.mutate(state => {
+      const rootGoal = state.goals.find(g => g.id === goalId);
+      if (!rootGoal) throw new Error('Meta inexistente.');
+      if (state.goals.some(g => g.parentId === goalId) || state.tasks.some(t => t.goalId === goalId)) throw new Error('Esta meta já tem um plano. Revise as etapas existentes antes de gerar outro.');
+      const plan = generateGoalBreakdownPlan(rootGoal, referenceDate);
+      const keyToGoalId = new Map<string, string>([['self', rootGoal.id]]);
+      const createdGoals: Goal[] = [];
+      for (const item of plan.childGoals) {
+        const resolvedParentId = item.parentTempKey ? keyToGoalId.get(item.parentTempKey) : item.parentId;
+        const newGoal: Goal = {
+          id: id('goal'),
+          title: item.title,
+          period: item.period,
+          parentId: resolvedParentId,
+          target: item.target,
+          dueDate: item.dueDate,
+          updatedAt: now(),
+        };
+        keyToGoalId.set(item.tempKey, newGoal.id);
+        state.goals.push(newGoal);
+        createdGoals.push(newGoal);
+      }
+      const createdTasks: Task[] = [];
+      for (const taskItem of plan.dailyTasks) {
+        const { goalTempKey, ...dto } = taskItem;
+        const linkedGoalId = keyToGoalId.get(goalTempKey) ?? rootGoal.id;
+        const task: Task = {
+          ...dto,
+          goalId: linkedGoalId,
+          id: id('task'),
+          title: dto.title.trim(),
+          description: dto.description?.trim() ?? '',
+          dueDate: dto.dueDate?.trim() || undefined,
+          dueTime: dto.dueTime?.trim() || undefined,
+          status: 'todo',
+          archived: false,
+          createdAt: now(),
+          updatedAt: now(),
+          subtasks: [],
+        };
+        if (task.recurrence) {
+          task.seriesId = task.id;
+          task.occurrenceDate = task.dueDate;
+        }
+        state.tasks.unshift(task);
+        createdTasks.push(task);
+      }
+      return { createdGoals, createdTasks };
+    });
   }
   private startInState(state: State, dto: Pick<TimeSession, 'taskId' | 'label' | 'kind' | 'plannedMinutes'>) {
     if (state.sessions.some(s => !s.endedAt && (s.kind === 'background') === (dto.kind === 'background'))) throw new Error('Encerre o cronômetro ativo antes de iniciar outro.');

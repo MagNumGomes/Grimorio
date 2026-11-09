@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import type { Task, Project, CreateTaskDTO, UpdateTaskDTO, CreateProjectDTO, TaskStatus, TaskSortOrder } from '../../domain/entities/task';
 import { suggestTaskOrder, calculatePriorityScore } from '../../domain/services/prioritization';
-import { filterTasks } from '../../domain/services/taskFiltering';
+import { filterTasks, buildTaskSearchIndex } from '../../domain/services/taskFiltering';
 import { taskRepository } from '../../infrastructure/repositories/taskRepository';
 import { getTodayDateString, parseDateTime } from '../../shared/utils/dateUtils';
 import type { TaskFilterOptions } from '../../domain/entities/task';
@@ -52,7 +52,7 @@ export function useTasks() {
     const timer = setInterval(sync, 60000);
     return () => { connection(); app.remove(); clearInterval(timer); };
   }, [syncNow]);
-  const documentKey = JSON.stringify([tasks, projects, state?.templates, state?.goals, state?.sessions, preferences, state?.tombstones]);
+  const documentKey = JSON.stringify([tasks, projects, state?.templates, state?.goals, state?.sessions, state?.completionHistory, preferences, state?.tombstones]);
   useEffect(() => {
     if (!state) return;
     const timer = setTimeout(() => { void syncNow().catch(() => undefined); }, 1500);
@@ -63,10 +63,11 @@ export function useTasks() {
   const mutate = useCallback(async <T,>(operation: () => Promise<T>) => { const value = await operation(); await refresh(); return value; }, [refresh]);
   const activeTasks = useMemo(() => tasks.filter(t => !t.archived), [tasks]);
   const archivedTasks = useMemo(() => tasks.filter(t => t.archived), [tasks]);
+  const searchIndex = useMemo(() => buildTaskSearchIndex(tasks), [tasks]);
   const hasActiveFilters = statusFilter !== 'all' || categoryFilter !== 'all' || priorityFilter !== 'all' || projectFilter !== 'all' || todayOnly || Object.values(extraFilters).some(Boolean);
   const clearFilters = () => { setStatusFilter('all'); setCategoryFilter('all'); setPriorityFilter('all'); setProjectFilter('all'); setTodayOnly(false); setExtraFilters({}); };
   const processedTasks = useMemo(() => {
-    const filtered = filterTasks(tasks, { ...extraFilters, status: statusFilter, category: categoryFilter, priority: priorityFilter, projectId: projectFilter, dueDate: todayOnly ? getTodayDateString() : undefined });
+    const filtered = filterTasks(tasks, { ...extraFilters, status: statusFilter, category: categoryFilter, priority: priorityFilter, projectId: projectFilter, dueDate: todayOnly ? getTodayDateString() : undefined }, searchIndex);
     if (sortOrder === 'suggested') return suggestTaskOrder(filtered, clock, { energy: preferences.energy, context: preferences.context, history: tasks });
     const weights = { Alta: 3, Média: 2, Baixa: 1 };
     filtered.sort((a, b) => {
@@ -77,9 +78,9 @@ export function useTasks() {
       return (parseDateTime(a.dueDate, a.dueTime)?.getTime() ?? Number.MAX_SAFE_INTEGER) - (parseDateTime(b.dueDate, b.dueTime)?.getTime() ?? Number.MAX_SAFE_INTEGER);
     });
     return filtered.map(t => calculatePriorityScore(t, clock));
-  }, [tasks, statusFilter, categoryFilter, priorityFilter, projectFilter, todayOnly, sortOrder, clock, extraFilters, preferences]);
+  }, [tasks, statusFilter, categoryFilter, priorityFilter, projectFilter, todayOnly, sortOrder, clock, extraFilters, preferences, searchIndex]);
   return {
-    state, preferences, refresh, mutate, syncNow, syncStatus, deviceError, extraFilters, setExtraFilters,
+    state, preferences, refresh, mutate, syncNow, syncStatus, deviceError, extraFilters, setExtraFilters, searchIndex,
     tasks, projects, activeTasks, archivedTasks, processedTasks, loading, error, reload,
     statusFilter, setStatusFilter, categoryFilter, setCategoryFilter, priorityFilter, setPriorityFilter,
     projectFilter, setProjectFilter, todayOnly, setTodayOnly, sortOrder, setSortOrder, hasActiveFilters, clearFilters,
@@ -88,6 +89,9 @@ export function useTasks() {
     toggleStatus: (id: string) => mutate(() => taskRepository.toggleTaskStatus(id)),
     toggleSubtask: (id: string, subId: string) => mutate(() => taskRepository.toggleSubtask(id, subId)),
     moveTask: (id: string, status: TaskStatus) => mutate(() => taskRepository.moveTaskKanban(id, status)),
+    moveTaskToFolder: (id: string, folder?: string) => mutate(() => taskRepository.moveTaskToFolder(id, folder)),
+    addTaskComment: (id: string, text: string, author?: string) => mutate(() => taskRepository.addTaskComment(id, text, author)),
+    breakdownGoal: (goalId: string) => mutate(() => taskRepository.breakdownGoal(goalId)),
     archiveTask: (id: string) => mutate(() => taskRepository.archiveTask(id)),
     restoreTask: (id: string) => mutate(() => taskRepository.restoreTask(id)),
     deleteTask: (id: string) => mutate(() => taskRepository.deleteTask(id)),

@@ -20,9 +20,11 @@ module.exports = function withDeepFocus(config) {
     return c;
   });
   return withDangerousMod(config, ['android', async c => {
-    const dest = path.join(c.modRequest.platformProjectRoot, 'app/src/main/java/com/grimorio/app');
+    const packageName = c.android.package;
+    const dest = path.join(c.modRequest.platformProjectRoot, 'app/src/main/java', ...packageName.split('.'));
     fs.mkdirSync(dest, { recursive: true });
-    fs.copyFileSync(path.join(__dirname, 'native/DeepFocusModule.kt'), path.join(dest, 'DeepFocusModule.kt'));
+    const source = fs.readFileSync(path.join(__dirname, 'native/DeepFocusModule.kt'), 'utf8');
+    fs.writeFileSync(path.join(dest, 'DeepFocusModule.kt'), source.replace(/^package com\.grimorio\.app/m, `package ${packageName}`));
     return c;
   }]);
 };

@@ -51,7 +51,7 @@ export function ProductivityModal({
   const [parent, setParent] = useState(''); const [goalTarget, setGoalTarget] = useState('12'); const [goalDue, setGoalDue] = useState(`${new Date().getFullYear()}-12-31`);
   const [autoBreakdown, setAutoBreakdown] = useState(true);
   const [url, setUrl] = useState(''); const [token, setToken] = useState(''); const [password, setPassword] = useState('');
-  const [pushProject, setPushProject] = useState(''); const [backups, setBackups] = useState<string[]>([]);
+  const [pushProject, setPushProject] = useState('4ef407c5-7cc1-4c7a-b563-d737a1a7b97b'); const [backups, setBackups] = useState<string[]>([]);
   const stopping = useRef(new Set<string>());
   const sessions = data.state?.sessions ?? [], goals = data.state?.goals ?? [];
   const running = sessions.filter(s => !s.endedAt);

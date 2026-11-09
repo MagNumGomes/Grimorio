@@ -213,6 +213,7 @@ As correções de dependências, incluindo a revisão temporária fixada do `nod
 
 Para conhecer a direção do produto e como a implementação atual está organizada:
 
+- 📖 [**Manual do usuário**](docs/MANUAL-USUARIO.md) — Primeiros passos, instruções de uso e solução de problemas.
 - 📋 [**Product Backlog**](docs/PRODUCT-BACKLOG.md) — Objetivos, prioridades, estado e escopo das histórias.
 - 📱 [**Análise de requisitos**](docs/ANALISE-REQUISITOS.md) — Evidências de implementação, lacunas e pendências de homologação.
 - 🏛️ [**Guia de Arquitetura**](docs/ARCHITECTURE.md) — Organização da aplicação, domínios, persistência local e validação.

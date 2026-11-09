@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Roteiro de Apresentação Vocal — Novidades da Sprint 2 (Grimório)</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 18mm 16mm 18mm 16mm;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    body {
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      background: #0f111a;
+      color: #e2e8f0;
+      margin: 0;
+      padding: 0;
+      line-height: 1.6;
+      font-size: 13pt;
+    }
+    .header-banner {
+      background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4338ca 100%);
+      border: 1px solid #6366f1;
+      border-radius: 12px;
+      padding: 22px 26px;
+      margin-bottom: 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .header-title h1 {
+      margin: 0 0 6px 0;
+      font-size: 20pt;
+      color: #ffffff;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+    .header-title p {
+      margin: 0;
+      color: #c7d2fe;
+      font-size: 11pt;
+    }
+    .meta-badges {
+      text-align: right;
+    }
+    .badge {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 9.5pt;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .badge-time {
+      background: #3b82f6;
+      color: #ffffff;
+    }
+    .badge-tone {
+      background: #8b5cf6;
+      color: #ffffff;
+    }
+    .legend-box {
+      background: #181c2e;
+      border-left: 4px solid #f59e0b;
+      border-radius: 6px;
+      padding: 10px 16px;
+      margin-bottom: 22px;
+      font-size: 10pt;
+      color: #cbd5e1;
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .section-card {
+      background: #151828;
+      border: 1px solid #282f4c;
+      border-radius: 10px;
+      padding: 18px 22px;
+      margin-bottom: 20px;
+      page-break-inside: avoid;
+    }
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 1px solid #2d3758;
+      padding-bottom: 8px;
+      margin-bottom: 14px;
+    }
+    .section-header h2 {
+      margin: 0;
+      font-size: 14pt;
+      color: #38bdf8;
+      font-weight: 600;
+    }
+    .timestamp {
+      font-size: 9.5pt;
+      color: #94a3b8;
+      font-weight: 600;
+      background: #1e243d;
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+    .screen-action {
+      background: #232215;
+      border: 1px solid #854d0e;
+      border-left: 4px solid #eab308;
+      border-radius: 6px;
+      padding: 8px 14px;
+      margin-bottom: 14px;
+      font-size: 10.5pt;
+      color: #fef08a;
+      font-style: italic;
+    }
+    .speech-text {
+      color: #f8fafc;
+      font-size: 12.5pt;
+      line-height: 1.7;
+    }
+    .speech-text p {
+      margin: 0 0 10px 0;
+    }
+    .speech-text p:last-child {
+      margin-bottom: 0;
+    }
+    .pause {
+      color: #f43f5e;
+      font-weight: 700;
+      background: rgba(244, 63, 94, 0.15);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10.5pt;
+    }
+    .emphasis {
+      color: #fbbf24;
+      font-weight: 700;
+      text-decoration: underline dotted #f59e0b;
+    }
+    .tips-box {
+      background: #132420;
+      border: 1px solid #059669;
+      border-radius: 10px;
+      padding: 16px 20px;
+      margin-top: 22px;
+      page-break-inside: avoid;
+    }
+    .tips-box h3 {
+      margin: 0 0 10px 0;
+      color: #34d399;
+      font-size: 12pt;
+    }
+    .tips-box ul {
+      margin: 0;
+      padding-left: 20px;
+      color: #a7f3d0;
+      font-size: 10.5pt;
+    }
+    .tips-box li {
+      margin-bottom: 6px;
+    }
+    .footer-note {
+      text-align: center;
+      margin-top: 25px;
+      font-size: 9pt;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <div class="header-banner">
+    <div class="header-title">
+      <h1>🎙️ Roteiro de Apresentação Vocal</h1>
+      <p>Demonstração Prática & Pitch Executivo — Novidades da <strong>Sprint 2</strong></p>
+    </div>
+    <div class="meta-badges">
+      <div class="badge badge-time">⏱️ Duração: 3m 30s</div><br>
+      <div class="badge badge-tone">✨ Tom: Confiante & Dinâmico</div>
+    </div>
+  </div>
+
+  <!-- LEGENDA DE APOIO -->
+  <div class="legend-box">
+    <div class="legend-item">
+      <span>🟡 <strong>[Ação na tela]</strong>: Momento de interagir/clicar no app</span>
+    </div>
+    <div class="legend-item">
+      <span>🔴 <span class="pause">(Pausa)</span>: Respirar 1s para marcar ponto-chave</span>
+    </div>
+    <div class="legend-item">
+      <span>🟠 <span class="emphasis">Palavra</span>: Ênfase e energia vocal</span>
+    </div>
+  </div>
+
+  <!-- PARTE 1 -->
+  <div class="section-card">
+    <div class="section-header">
+      <h2>1. Abertura & Visão de Impacto</h2>
+      <span class="timestamp">00:00 – 00:35</span>
+    </div>
+    <div class="screen-action">
+      👉 [Ação: Abrir o Grimório na HomeScreen, exibindo o visual arcano e a lista de tarefas]
+    </div>
+    <div class="speech-text">
+      <p><strong>"Olá a todos!</strong></p>
+      <p>Na Sprint 1, nós construímos os alicerces do <strong>Grimório</strong>: o gerenciamento essencial de tarefas, a estrutura hierárquica de subtarefas, os projetos e o quadro Kanban.</p>
+      <p>Hoje, tenho o orgulho de apresentar a <strong>Sprint 2</strong>. Nesta etapa, o Grimório deixa de ser apenas uma lista de afazeres para se transformar em um <span class="emphasis">assistente inteligente e imersivo de produtividade</span>.</p>
+      <p>Nós entregamos <span class="emphasis">14 histórias de usuário</span>, todas rigorosamente cobertas por testes automatizados, focando em três grandes pilares: <strong>Foco Imersivo</strong>, <strong>Inteligência Adaptativa</strong> e <strong>Captura sem atrito</strong>. <span class="pause">(Pausa)</span></p>
+      <p>Vamos ver isso na prática!"</p>
+    </div>
+  </div>
+
+  <!-- PARTE 2 -->
+  <div class="section-card">
+    <div class="section-header">
+      <h2>2. Foco Imersivo & Bem-Estar</h2>
+      <span class="timestamp">00:35 – 01:25</span>
+    </div>
+    <div class="screen-action">
+      👉 [Ação: Tocar no botão 'Foco do Dia' e em seguida abrir o modo 'Tela Cheia']
+    </div>
+    <div class="speech-text">
+      <p><strong>"O primeiro grande diferencial é como o Grimório combate a procrastinação e a distração:</strong></p>
+      <p>Com apenas <span class="emphasis">um toque</span> no <strong>'Foco do Dia'</strong>, o aplicativo seleciona os rituais mais críticos da data e inicia imediatamente uma sessão de foco com cronômetro Pomodoro integrado.</p>
+      <p>Se você precisa de concentração absoluta, ativamos o <strong>Modo Tela Cheia</strong>: toda a interface de navegação e poluição visual desaparece, deixando na tela <span class="emphasis">apenas</span> a ação do momento.</p>
+      <p>E para sessões de trabalho intenso, implementamos o <strong>Foco Profundo</strong>: o aplicativo bloqueia notificações locais, previne toques acidentais no botão Voltar do Android e aciona a API Não Perturbe. E tudo isso com respeito à saúde mental: após 50 minutos contínuos, o Grimório sugere automaticamente uma <span class="emphasis">pausa restauradora de 10 minutos</span>."</p>
+    </div>
+  </div>
+
+  <!-- PARTE 3 -->
+  <div class="section-card">
+    <div class="section-header">
+      <h2>3. Inteligência Adaptativa & Metas Estratégicas</h2>
+      <span class="timestamp">01:25 – 02:15</span>
+    </div>
+    <div class="screen-action">
+      👉 [Ação: Mostrar a priorização calculada, depois simular a conclusão de uma tarefa com o feedback pós-conclusão]
+    </div>
+    <div class="speech-text">
+      <p><strong>"O segundo pilar é a inteligência que aprende continuamente com o usuário:</strong></p>
+      <p>O aplicativo agora conta com um <strong>algoritmo de priorização multicritério</strong>: ele cruza prazos, importância, esforço e até o <span class="emphasis">nível de energia</span> da pessoa naquele horário do dia, indicando deterministicamente qual é a próxima melhor tarefa a realizar.</p>
+      <p>Além disso, ao concluir qualquer atividade, o usuário informa se ela foi mais fácil ou difícil do que o previsto. O sistema utiliza esse feedback histórico para <span class="emphasis">refinar automaticamente as futuras estimativas de tempo</span>. <span class="pause">(Pausa)</span></p>
+      <p>E para quem tem grandes objetivos: agora temos o <strong>desdobramento automático de metas</strong>. Você define uma meta semestral ou anual, e o Grimório cria na hora um plano dividido em metas trimestrais, mensais e tarefas do dia a dia, acompanhado por um sistema de recompensas com ganho de XP e níveis."</p>
+    </div>
+  </div>
+
+  <!-- PARTE 4 -->
+  <div class="section-card">
+    <div class="section-header">
+      <h2>4. Organização, Captura & Resiliência Offline</h2>
+      <span class="timestamp">02:15 – 03:05</span>
+    </div>
+    <div class="screen-action">
+      👉 [Ação: Mostrar a Matriz de Eisenhower, a busca full-text instantânea e o assistente de linguagem natural]
+    </div>
+    <div class="speech-text">
+      <p><strong>"Na parte de organização visual e rotina:</strong></p>
+      <p>• Adicionamos a <strong>Matriz de Eisenhower</strong> para filtrar urgência versus importância em um instante.<br>
+      • Implementamos <strong>pastas com reorganização por arrastar e soltar</strong> e anéis de progresso que mostram a conclusão de cada projeto em tempo real.<br>
+      • Criamos um mecanismo de <strong>busca local full-text indexada</strong>, capaz de encontrar termos dentro de títulos, notas, comentários históricos e tags em milissegundos.<br>
+      • Para a captura rápida, o usuário pode digitar em linguagem natural — como <em>'Reunião de alinhamento sexta às 14h'</em> — ou gravar áudio, e o assistente já gera a tarefa com passos e data sugeridos.</p>
+      <p>Tudo isso funciona <span class="emphasis">100% offline</span>, com sincronização em nuvem e <span class="emphasis">criptografia de ponta a ponta AES-256</span>, garantindo total privacidade e segurança."</p>
+    </div>
+  </div>
+
+  <!-- PARTE 5 -->
+  <div class="section-card">
+    <div class="section-header">
+      <h2>5. Conclusão & Encerramento</h2>
+      <span class="timestamp">03:05 – 03:30</span>
+    </div>
+    <div class="screen-action">
+      👉 [Ação: Voltar para a tela inicial ou exibir o slide final / documento]
+    </div>
+    <div class="speech-text">
+      <p><strong>"Em resumo:</strong></p>
+      <p>A Sprint 2 entrega um ecossistema maduro, ágil e seguro, validado por <span class="emphasis">mais de 70 testes automatizados</span>, mantendo o projeto rigorosamente alinhado a todos os requisitos de produto.</p>
+      <p>Estamos prontos para a Sprint 3, onde traremos relatórios com gráficos vetoriais, widgets nativos para Android e dependências entre equipes.</p>
+      <p>Muito obrigado! Estou à disposição para dúvidas ou para demonstrarmos qualquer funcionalidade em detalhes."</p>
+    </div>
+  </div>
+
+  <!-- DICAS DE APRESENTAÇÃO & VERSÃO ELEVADOR -->
+  <div class="tips-box">
+    <h3>💡 Dicas para uma Apresentação de Sucesso</h3>
+    <ul>
+      <li><strong>Sincronia Fala-Ação:</strong> Quando falar <em>"Com apenas um toque no Foco do Dia"</em>, toque no botão exatamente nesse momento. O impacto visual sincronizado eleva muito a percepção de polimento do produto.</li>
+      <li><strong>Clareza Técnica:</strong> Não corra nos termos técnicos como <code>AES-256</code>, <code>Matriz de Eisenhower</code> e <code>API Não Perturbe</code>. Pronuncie com calma e firmeza.</li>
+      <li><strong>Versão Curta de 1 Minuto (Elevador):</strong> Fale a <strong>Abertura</strong>, o primeiro parágrafo do <strong>Foco Imersivo</strong>, cite a <strong>Priorização por Nível de Energia</strong> e encerre com a <strong>Conclusão</strong>.</li>
+    </ul>
+  </div>
+
+  <div class="footer-note">
+    Grimório Mobile • Desenvolvido com React Native, Expo e Node.js • Engenharia e Qualidade de Software
+  </div>
+
+</body>
+</html>

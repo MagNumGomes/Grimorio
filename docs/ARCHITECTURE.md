@@ -58,6 +58,16 @@ Execute `npm run server` com `GRIMORIO_TOKEN` configurado. Variáveis: `HOST`/`P
 
 Para acesso pelo celular, configurar endereço acessível, HTTPS e as credenciais na área Nuvem do app. Push requer projeto EAS/Firebase e permissões Android. Dados e segredos locais são ignorados pelo Git.
 
+### Firebase e notificações push
+
+- `npm run server` carrega o `.env` na raiz. Copie `.env.example`, gere um `GRIMORIO_TOKEN` próprio (mínimo 32 caracteres) e configure os serviços necessários. O token não é exibido nos logs.
+- O fluxo é **Android → token Expo → backend Node.js → Expo Push Service → Firebase Cloud Messaging → Android**. Firebase não substitui o backend de tarefas e backups.
+- `google-services.json` configura o cliente Firebase Android; seu pacote deve coincidir com `android.package` em `app.json`. `GOOGLE_SERVICES_JSON` pode substituir o caminho do arquivo.
+- Defina `EAS_PROJECT_ID` com o UUID do projeto Expo/EAS. No console EAS, associe a credencial de serviço FCM v1 do mesmo projeto Firebase ao aplicativo Android. A chave de serviço permanece no EAS; não deve entrar no APK.
+- Em **Preferências**, informe o mesmo UUID EAS e registre o aparelho para push após conectar em **Nuvem**. Se a segurança adicional de push estiver ativada no Expo, configure `EXPO_ACCESS_TOKEN` apenas no servidor.
+- `SMTP_HOST` e `SMTP_FROM` são necessários para habilitar envio de convites; autenticação depende do provedor. Sem SMTP, compartilhe o link do convite diretamente.
+- Uma compilação bem-sucedida confirma a integração do cliente Firebase, mas não valida credenciais FCM no EAS, SMTP ou disponibilidade de um servidor HTTPS. Homologue envio/recebimento em aparelho físico.
+
 ## Verificação
 
 `npm run check` reúne tipagem e testes; `npm run audit` consulta a auditoria de dependências; `npx expo-doctor` verifica configuração/compatibilidade Expo. Resultados atuais e limites de homologação estão na [Análise de requisitos](ANALISE-REQUISITOS.md). Escopo futuro: [Product Backlog](PRODUCT-BACKLOG.md).

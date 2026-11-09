@@ -12,7 +12,6 @@ expo-env.d.ts
 # Native
 .kotlin/
 *.orig.*
-*.jks
 *.p8
 *.p12
 *.key
@@ -46,4 +45,3 @@ playwright-report/
 /android
 builds/
 server-data/
-google-services.json

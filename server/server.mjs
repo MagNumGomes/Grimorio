@@ -91,12 +91,22 @@ export async function createSyncServer({ directory, token, allowedOrigin = '', s
   return server;
 }
 function validEnvelope(d) { return d && d.version === 1 && /^[a-f0-9]{32}$/.test(d.salt) && /^[a-f0-9]{24}$/.test(d.nonce) && typeof d.ciphertext === 'string' && d.ciphertext.length >= 32 && d.ciphertext.length % 2 === 0 && /^[a-f0-9]+$/.test(d.ciphertext); }
-async function defaultSendPush(token) {
-  const response = await fetch('https://exp.host/--/api/v2/push/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: token, title: 'Grimório', body: 'Um ritual está chegando ao prazo.', sound: 'default' }), signal: AbortSignal.timeout(15000) });
+export async function defaultSendPush(token) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (process.env.EXPO_ACCESS_TOKEN) headers.Authorization = `Bearer ${process.env.EXPO_ACCESS_TOKEN}`;
+  const response = await fetch('https://exp.host/--/api/v2/push/send', { method: 'POST', headers, body: JSON.stringify({ to: token, title: 'Grimório', body: 'Um ritual está chegando ao prazo.', sound: 'default', channelId: 'rituals' }), signal: AbortSignal.timeout(15000) });
   const result = await response.json(); if (!response.ok || result.data?.status !== 'ok') throw new Error('O serviço de push rejeitou a notificação.');
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  try { process.loadEnvFile(); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  const token = process.env.GRIMORIO_TOKEN;
+  if (!token || token.length < 32) throw new Error('Defina GRIMORIO_TOKEN com pelo menos 32 caracteres no .env ou no ambiente.');
+  if (process.env.SMTP_HOST && !process.env.SMTP_FROM) throw new Error('Defina SMTP_FROM para enviar convites por e-mail.');
   const mailer = process.env.SMTP_HOST ? nodemailer.createTransport({ host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT ?? 587), secure: process.env.SMTP_SECURE === 'true', auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } : undefined, connectionTimeout: 10000, socketTimeout: 15000 }) : null;
-  const server = await createSyncServer({ directory: resolve(process.env.GRIMORIO_DATA_DIR ?? './server-data'), token: process.env.GRIMORIO_TOKEN, allowedOrigin: process.env.GRIMORIO_ORIGIN, publicAppUrl: process.env.GRIMORIO_APP_URL, sendInvitation: mailer ? async ({ to, name, title, link }) => { await mailer.sendMail({ from: process.env.SMTP_FROM, to, subject: `Convite para ${title}`, text: `Olá, ${name}.\nVocê recebeu acesso à lista ${title} no Grimório.\nAbra o convite: ${link}\nEste link identifica seu acesso; não o encaminhe a outras pessoas.` }); } : undefined });
-  server.listen(Number(process.env.PORT ?? 3001), process.env.HOST ?? '127.0.0.1', () => console.log('Servidor Grimório disponível.'));
+  const host = process.env.HOST ?? '127.0.0.1';
+  const port = Number(process.env.PORT ?? 3001);
+  const server = await createSyncServer({ directory: resolve(process.env.GRIMORIO_DATA_DIR ?? './server-data'), token, allowedOrigin: process.env.GRIMORIO_ORIGIN, publicAppUrl: process.env.GRIMORIO_APP_URL, sendInvitation: mailer ? async ({ to, name, title, link }) => { await mailer.sendMail({ from: process.env.SMTP_FROM, to, subject: `Convite para ${title}`, text: `Olá, ${name}.\nVocê recebeu acesso à lista ${title} no Grimório.\nAbra o convite: ${link}\nEste link identifica seu acesso; não o encaminhe a outras pessoas.` }); } : undefined });
+  server.listen(port, host, () => {
+    console.log(`🏰 Servidor Grimório disponível em http://${host}:${port}`);
+  });
 }

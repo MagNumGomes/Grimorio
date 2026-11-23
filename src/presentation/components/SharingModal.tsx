@@ -11,6 +11,8 @@ import { Action, Choices, Field } from './ProductivityControls';
 import { TaskCard } from './TaskCard';
 import { TaskCalendar } from './TaskCalendar';
 import { TaskFormModal } from './TaskFormModal';
+import { requestNotifications } from '../../infrastructure/device/reminders';
+import { FormSection } from './FormSection';
 
 export function SharingModal({ tasks, selectedIds, initialInvitation = '', onClose }: { tasks: Task[]; selectedIds: string[]; initialInvitation?: string; onClose: () => void }) {
   const c = useColors(); const [access, setAccess] = useState<SharedAccess | null>(null); const shared = useSharedList(access);
@@ -22,7 +24,9 @@ export function SharingModal({ tasks, selectedIds, initialInvitation = '', onClo
   const [comment, setComment] = useState(''), [commentTaskId, setCommentTaskId] = useState(''); const [showCalendar, setShowCalendar] = useState(false);
   const [edit, setEdit] = useState<{ task: Task | null; revision: number; initialValues?: CreateTaskDTO } | null>(null);
   const [historyCount, setHistoryCount] = useState(30);
+  const [workflowTaskId, setWorkflowTaskId] = useState('');
   const list = shared.list; const canEdit = !!list && list.currentMember.role !== 'viewer' && shared.online;
+  const workflowTask = list?.tasks.find(t => t.id === workflowTaskId);
   const refreshLists = async () => { setConfigured(!!await ownerConnection()); setOwned(await ownedShares()); setJoined(await savedInvitations()); };
   useEffect(() => { void refreshLists().catch(e => setMessage(e.message)); }, []);
   const run = async (operation: () => Promise<unknown>, success = '') => { setBusy(true); setMessage(''); try { await operation(); if (success) setMessage(success); } catch (e) { setMessage(e instanceof Error ? e.message : 'Falha de compartilhamento.'); } finally { setBusy(false); } };
@@ -38,9 +42,10 @@ export function SharingModal({ tasks, selectedIds, initialInvitation = '', onClo
     {!!message && <Text accessibilityRole="alert" style={{ color: c.ink, padding: 12, backgroundColor: c.line, marginBottom: 12 }}>{message}</Text>}
     {!access && <>
       <Field label="Link de convite recebido" value={link} onChange={setLink} />
-      <Action label="Abrir convite" disabled={busy} onPress={() => void run(async () => { const next = parseInvitation(link); const result = await readSharedList(next); await rememberInvitation(next); setAccess(next); shared.accept(result); setJoined(await savedInvitations()); if (Platform.OS === 'web') window.history.replaceState(null, '', window.location.pathname); })} />
+      <Action label={busy ? 'Aguarde…' : 'Abrir convite'} disabled={busy || !link.trim()} onPress={() => void run(async () => { const next = parseInvitation(link); const result = await readSharedList(next); await rememberInvitation(next); setAccess(next); shared.accept(result); setJoined(await savedInvitations()); if (Platform.OS === 'web') window.history.replaceState(null, '', window.location.pathname); })} />
       {heading('Listas acessíveis')}
       <Action label="Atualizar listas" disabled={busy} onPress={() => void run(refreshLists)} />
+      {!owned.length && !joined.length && <Text style={{ color: c.muted, marginVertical: 12 }}>Nenhuma lista salva neste dispositivo. Cole um convite acima ou crie uma lista abaixo.</Text>}
       {owned.map(s => <Action key={s.id} label={`◈ ${s.title}`} onPress={() => void run(async () => { const owner = await ownerConnection(); if (!owner) throw new Error('Conecte o servidor em Nuvem.'); setAccess({ ...owner, shareId: s.id }); })} />)}
       {joined.map(s => <View key={`${s.server}:${s.shareId}`}><Action label={`Convite · ${s.shareId.slice(0, 8)}`} onPress={() => setAccess(s)} /><Action label="Esquecer este convite" onPress={() => void run(async () => { await forgetInvitation(s); setJoined(await savedInvitations()); })} /></View>)}
       {heading('Compartilhar tarefas ou uma lista')}
@@ -55,7 +60,18 @@ export function SharingModal({ tasks, selectedIds, initialInvitation = '', onClo
       {!!shared.error && <Text accessibilityRole="alert" style={{ color: c.crimson }}>{shared.error}</Text>}
       {list && <>
         {heading(list.title)}<Text style={{ color: c.ink, marginBottom: 12 }}>{list.currentMember.name} · {{ owner: 'Proprietário', editor: 'Edição', viewer: 'Somente leitura' }[list.currentMember.role]} · {shared.online ? 'Atualização em tempo real conectada' : 'Cópia local — edição indisponível'}</Text>
+        {!!list.notifications?.length && <>{heading('Suas notificações de atribuição')}{list.notifications.slice(-20).reverse().map(n => <Text key={n.id} accessibilityRole="alert" style={{ color: c.ink, padding: 8 }}>{n.text} · {new Date(n.at).toLocaleString()}</Text>)}</>}
+        {canEdit && <FormSection title="Dependências e responsáveis" description="Escolha uma tarefa para gerenciar sua equipe">
+          <Choices label="Tarefa a configurar" value={workflowTaskId} options={ [['', 'Selecione uma tarefa'], ...list.tasks.map(t => [t.id, t.title] as const)] } onChange={setWorkflowTaskId} />
+          {workflowTask && <View style={{ paddingVertical: 10 }}>
+            <Text style={{ color: c.ink, fontWeight: '700' }}>Concluir antes de {workflowTask.title}:</Text>
+            {list.tasks.filter(t => t.id !== workflowTask.id).map(parent => <Action key={parent.id} label={parent.title} selected={workflowTask.predecessorIds?.includes(parent.id)} disabled={busy} onPress={() => void run(() => change(workflowTask.id, { predecessorIds: workflowTask.predecessorIds?.includes(parent.id) ? workflowTask.predecessorIds.filter(id => id !== parent.id) : [...workflowTask.predecessorIds ?? [], parent.id] }))} />)}
+            {!workflowTask.subtasks.length && <Text style={{ color: c.muted, marginVertical: 12 }}>Adicione subtarefas na edição para atribuir responsáveis.</Text>}
+            {workflowTask.subtasks.map(sub => <Choices key={sub.id} label={`Responsável: ${sub.title}`} value={sub.assigneeId ?? ''} options={ [['', 'Sem responsável'], ['owner', 'Proprietário'], ...list.members.filter(m => !m.revoked && m.role === 'editor').map(m => [m.id, m.name] as const)] } onChange={assigneeId => { if (!busy) void run(() => change(workflowTask.id, { subtasks: workflowTask.subtasks.map(s => s.id === sub.id ? { ...s, assigneeId } : s) })); }} />)}
+          </View>}
+        </FormSection>}
         <Action label={showCalendar ? 'Ver lista de tarefas' : 'Ver calendário compartilhado'} onPress={() => setShowCalendar(!showCalendar)} />
+        <Action label="Ativar avisos de atribuição neste dispositivo" disabled={busy} onPress={() => void run(requestNotifications, 'Avisos ativados. As atribuições são recebidas enquanto esta lista está aberta e na próxima abertura.')} />
         {canEdit && <Action label="+ Tarefa compartilhada" onPress={() => setEdit({ task: null, revision: list.revision })} />}
         {showCalendar ? <TaskCalendar tasks={list.tasks} renderTask={renderTask} onCreate={canEdit ? date => setEdit({ task: null, revision: list.revision, initialValues: { title: '', priority: 'Média', category: 'Outros', estimatedMinutes: 30, dueDate: date } }) : undefined} /> : list.tasks.map(task => <View key={task.id}>{renderTask(task)}</View>)}
         <Action label="Baixar anexos desta lista" disabled={busy || !shared.online} onPress={() => void run(() => downloadSharedAttachments(access, list), 'Anexos disponíveis neste dispositivo.')} />
@@ -76,6 +92,7 @@ export function SharingModal({ tasks, selectedIds, initialInvitation = '', onClo
         </>}
         {heading('Comentários da lista')}
         <Choices label="Tarefa dos comentários" value={commentTaskId} options={ [['', 'Lista inteira'], ...list.tasks.map(t => [t.id, t.title] as const)] } onChange={setCommentTaskId} />
+        {!list.comments.some(comment => (comment.taskId ?? '') === commentTaskId) && <Text style={{ color: c.muted, marginVertical: 12 }}>Nenhum comentário nesta seleção.</Text>}
         {list.comments.filter(comment => (comment.taskId ?? '') === commentTaskId).map(comment => <View key={comment.id} style={{ backgroundColor: c.cardPaper, padding: 12, marginBottom: 8 }}><Text style={{ color: c.goldDark }}>{comment.actorName} · {new Date(comment.at).toLocaleString()}</Text><Text style={{ color: c.ink }}>{comment.text}</Text></View>)}
         {canEdit && <><Field label="Novo comentário" value={comment} multiline onChange={setComment} /><Action label="Publicar comentário" disabled={busy} onPress={() => void run(async () => { shared.accept(parseSharedList(await sharingRequest(access, `/shares/${access.shareId}/comments`, { method: 'POST', headers: { 'If-Match': String(list.revision) }, body: JSON.stringify({ text: comment, taskId: commentTaskId || undefined }) }))); setComment(''); })} /></>}
         {heading('Histórico de alterações')}

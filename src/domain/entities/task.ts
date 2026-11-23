@@ -14,6 +14,7 @@ export type TaskCategory =
 export type TaskStatus = 'todo' | 'in_progress' | 'done';
 
 export interface Subtask {
+  assigneeId?: string;
   id: string;
   title: string;
   completed: boolean;
@@ -24,6 +25,7 @@ export interface Subtask {
 }
 
 export interface SubtaskInput {
+  assigneeId?: string;
   id?: string;
   title: string;
   completed?: boolean;
@@ -61,6 +63,13 @@ export interface Recurrence {
 export interface TaskTag { name: string; color: string }
 export interface LocationReminder { latitude: number; longitude: number; radius: number; label: string }
 export interface TaskDetails {
+  predecessorIds?: string[];
+  earliestDate?: string;
+  relativePriority?: number;
+  delayReason?: string;
+  scheduledStart?: string;
+  scheduledEnd?: string;
+  externalTask?: { provider: 'google'; listId: string; id: string; syncedAt: string; remoteUpdated: string };
   attachments?: Attachment[];
   notes?: string;
   comments?: string;

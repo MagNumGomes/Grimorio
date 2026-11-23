@@ -37,6 +37,13 @@ export function TaskDetailsFields({ value, onChange, dueDate, projects, goals, t
     setNewCommentText('');
   };
   return <View>
+    <FormSection title="Dependências e planejamento" description="Predecessoras, janela flexível e prioridade relativa">
+      <Text style={{ color: c.ink }}>Concluir antes de iniciar este ritual:</Text>
+      {history.filter(t => t.id !== task.id).map(t => <Action key={t.id} label={`${t.status === 'done' ? '✓ ' : ''}${t.title}`} selected={value.predecessorIds?.includes(t.id)} onPress={() => set({ predecessorIds: value.predecessorIds?.includes(t.id) ? value.predecessorIds.filter(id => id !== t.id) : [...value.predecessorIds ?? [], t.id] })} />)}
+      <Field label="Disponível a partir de (AAAA-MM-DD)" value={value.earliestDate ?? ''} onChange={earliestDate => set({ earliestDate })} />
+      <Field label="Prioridade relativa (-1000 a 1000; maior primeiro)" value={String(value.relativePriority ?? 0)} onChange={n => set({ relativePriority: Number(n) })} />
+      <Field label="Motivo do atraso (para relatórios)" value={value.delayReason ?? ''} onChange={delayReason => set({ delayReason })} />
+    </FormSection>
     <FormSection title="Organização e prioridade" description="Pastas, energia, contexto e matriz">
     <Field label="Pasta da tarefa" value={value.folder ?? ''} onChange={folder => set({ folder })} />
     <Text style={{ color: c.ink }}>Projetos adicionais</Text>

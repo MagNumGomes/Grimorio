@@ -16,11 +16,20 @@ export function inferEnergy(tasks: Task[], date = new Date()): 'low' | 'medium' 
   }
   return hour >= 8 && hour < 12 ? 'high' : hour >= 22 || hour < 7 ? 'low' : 'medium';
 }
+export const XP_PER_LEVEL = 100;
+export const RITUAL_XP = { completion: 10, highPriority: 10, recovery: 5 } as const;
+export function completionReward(task: Pick<Task, 'priority' | 'dueDate' | 'dueTime' | 'skipped'>, completedAt: Date) {
+  if (task.skipped) return { base: 0, priority: 0, recovery: 0, total: 0 };
+  const base = RITUAL_XP.completion;
+  const priority = task.priority === 'Alta' ? RITUAL_XP.highPriority : 0;
+  const recovery = (parseDateTime(task.dueDate, task.dueTime)?.getTime() ?? Infinity) < +completedAt ? RITUAL_XP.recovery : 0;
+  return { base, priority, recovery, total: base + priority + recovery };
+}
 export function achievements(tasks: Task[], date = new Date()) {
   const done = tasks.filter(t => t.status === 'done' && !t.skipped);
-  const xp = done.reduce((sum, t) => sum + 10 + (t.priority === 'Alta' ? 10 : 0) + ((parseDateTime(t.dueDate, t.dueTime)?.getTime() ?? Infinity) < Date.parse(t.completedAt!) ? 5 : 0), 0);
+  const xp = done.reduce((sum, t) => sum + completionReward(t, new Date(t.completedAt!)).total, 0);
   const today = done.filter(t => formatToDateString(new Date(t.completedAt!)) === formatToDateString(date)).length;
-  return { xp, level: Math.floor(xp / 100) + 1, today, badges: [done.length >= 1 && 'Primeiro ritual', done.length >= 10 && 'Constância · 10 rituais', xp >= 500 && 'Mestre do foco'].filter(Boolean) as string[] };
+  return { xp, level: Math.floor(xp / XP_PER_LEVEL) + 1, completed: done.length, today, badges: [done.length >= 1 && 'Primeiro ritual', done.length >= 10 && 'Constância · 10 rituais', xp >= 500 && 'Mestre do foco'].filter(Boolean) as string[] };
 }
 export function goalProgress(goal: Goal, goals: Goal[], tasks: Task[]) {
   const ids = new Set([goal.id]);

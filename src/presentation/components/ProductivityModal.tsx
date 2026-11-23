@@ -7,7 +7,8 @@ import * as NavigationBar from 'expo-navigation-bar';
 import type { useTasks } from '../hooks/useTasks';
 import type { Goal, Preferences } from '../../domain/entities/productivity';
 import { taskRepository } from '../../infrastructure/repositories/taskRepository';
-import { achievements, goalProgress, sessionMinutes } from '../../domain/services/productivity';
+import { goalProgress, sessionMinutes } from '../../domain/services/productivity';
+import { ArcaneJourney } from './ArcaneJourney';
 import { suggestTaskOrder } from '../../domain/services/prioritization';
 import { buildTaskSearchIndex, searchTasksWithIndex } from '../../domain/services/taskFiltering';
 import { getTodayDateString, formatToDateString } from '../../shared/utils/dateUtils';
@@ -18,6 +19,8 @@ import { Action, Choices, Field, FormattedNotes } from './ProductivityControls';
 import { enableDeepFocus, disableDeepFocus, requestDeepFocusAccess, pinFocusScreen } from '../../infrastructure/device/deepFocus';
 import { DateTimeField } from './DateTimeField';
 import { VALID_CATEGORIES, VALID_PRIORITIES } from '../../domain/services/taskValidation';
+import { SectionTabs } from './SectionTabs';
+import { FormSection } from './FormSection';
 
 type Data = ReturnType<typeof useTasks>;
 type Tab = 'focus' | 'history' | 'templates' | 'goals' | 'settings' | 'sync';
@@ -55,7 +58,6 @@ export function ProductivityModal({
   const stopping = useRef(new Set<string>());
   const sessions = data.state?.sessions ?? [], goals = data.state?.goals ?? [];
   const running = sessions.filter(s => !s.endedAt);
-  const stats = achievements(data.tasks, clock);
   const mutate = data.mutate;
   const run = async (operation: () => Promise<unknown>, success = 'Salvo.') => {
     setBusy(true); setMessage('');
@@ -241,13 +243,12 @@ export function ProductivityModal({
     <View style={{ flex: 1, backgroundColor: c.paper }}>
       <StatusBar hidden={isFullScreen} style={night ? 'light' : 'dark'} />
       <ModalHeader
-        title={deep ? 'Foco profundo (bloqueio ativo)' : focusDayActive ? 'Foco do dia · Pomodoro ativo' : 'Seu espaço de foco'}
+        title={deep ? 'Foco profundo (bloqueio ativo)' : focusDayActive ? 'Foco do dia · Pomodoro ativo' : tab === 'focus' ? 'Seu espaço de foco' : tabs.find(([key]) => key === tab)?.[1] ?? 'Seu grimório'}
         onClose={deep ? () => void run(toggleDeep) : focusDayActive ? () => setFocusDayActive(false) : onClose}
       />
-      {!isFullScreen && <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 16, paddingTop: 12, gap: 8 }}>{tabs.map(([key, label]) => <Action key={key} label={label} selected={tab === key} onPress={() => setTab(key)} />)}</View>}
-      <ScrollView contentContainerStyle={{ padding: data.preferences.density === 'compact' ? 12 : 22, maxWidth: 1000, width: '100%', alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
-        {!isFullScreen && text(`${stats.xp} XP · Nível ${stats.level} · Hoje: ${stats.today}/${data.preferences.dailyGoal} rituais`)}
-        {!isFullScreen && stats.badges.length > 0 && text(`✦ ${stats.badges.join(' · ')}`)}
+      {!isFullScreen && <SectionTabs label="Ferramentas do grimório" value={tab} options={tabs} onChange={setTab} />}
+      <ScrollView key={tab} contentContainerStyle={{ padding: data.preferences.density === 'compact' ? 12 : 22, maxWidth: 1000, width: '100%', alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
+        {!isFullScreen && tab === 'focus' && <ArcaneJourney tasks={data.tasks} dailyGoal={data.preferences.dailyGoal} reference={clock} />}
         {!!message && <Text accessibilityRole="alert" style={{ color: c.ink, backgroundColor: c.line, padding: 12, marginVertical: 10 }}>{message}</Text>}
         {(tab === 'focus' || isFullScreen) && <>
           {section('Um ritual de cada vez')}
@@ -294,21 +295,24 @@ export function ProductivityModal({
           <Field label="Pesquisar no histórico (título, descrição, notas ou comentários)" value={historyQuery} onChange={setHistoryQuery} />
           <View style={{ marginBottom: 12 }}>
             <Text style={{ color: c.ink, fontWeight: '600', marginBottom: 6 }}>Conclusão de</Text>
-            <DateTimeField label="Conclusão de" value={from} onChange={setFrom} />
+            <DateTimeField label="Conclusão de" value={from} onChange={setFrom} allowClear />
           </View>
           <View style={{ marginBottom: 12 }}>
             <Text style={{ color: c.ink, fontWeight: '600', marginBottom: 6 }}>Conclusão até</Text>
-            <DateTimeField label="Conclusão até" value={to} onChange={setTo} />
+            <DateTimeField label="Conclusão até" value={to} onChange={setTo} allowClear />
           </View>
           <Choices label="Categoria" value={category} options={ [['all', 'Todas'], ...VALID_CATEGORIES.map(c => [c, c] as const)] } onChange={setCategory} />
           <Choices label="Prioridade" value={priority} options={ [['all', 'Todas'], ...VALID_PRIORITIES.map(p => [p, p] as const)] } onChange={setPriority} />
           {text(`${history.length} concluídos · Precisão das estimativas: ${accuracy === null ? 'sem medições' : `${accuracy}%`}`)}
+          {!history.length && text('Nenhuma conclusão neste período. Amplie as datas ou remova os filtros para consultar outros registros.')}
           {history.map(t => <View key={t.id} style={card}>{text(`${t.title} · ${new Date(t.completedAt!).toLocaleString()}`)}{text(`Estimado: ${t.estimatedMinutes} min · Real: ${t.actualMinutes === undefined ? 'não informado' : `${t.actualMinutes.toFixed(1)} min`} · Diferença: ${t.actualMinutes === undefined ? '—' : `${(t.actualMinutes - t.estimatedMinutes).toFixed(1)} min`} · Dificuldade: ${t.difficulty ?? '—'}`)}<Action disabled={!data.tasks.some(current => current.id === t.sourceTaskId)} label="Abrir tarefa original" onPress={() => { onClose(); onEdit(t.sourceTaskId); }} /></View>)}
           {section('Linha do tempo diária (alocação em barras horizontais)')}
-          {sessions.filter(s => (!to || formatToDateString(new Date(s.startedAt)) <= to) && (!from || formatToDateString(s.endedAt ? new Date(s.endedAt) : clock) >= from)).sort((a, b) => a.startedAt.localeCompare(b.startedAt)).map(s => <View key={s.id} style={card}>{text(`${new Date(s.startedAt).toLocaleString()} → ${s.endedAt ? new Date(s.endedAt).toLocaleString() : 'Em andamento'}`)}{text(`${s.label} · ${s.kind} · ${sessionMinutes(s, clock).toFixed(1)} min`)}<View style={{ height: 10, borderRadius: 5, backgroundColor: c.line, overflow: 'hidden', marginTop: 4 }}><View style={{ height: 10, backgroundColor: c.gold, width: `${Math.min(100, Math.max(4, sessionMinutes(s, clock) / 480 * 100))}%` }} /></View></View>)}
+          {text('Cada barra compara a duração registrada com uma referência de 8 horas; não representa a posição do evento no relógio.')}
+          {sessions.filter(s => (!to || formatToDateString(new Date(s.startedAt)) <= to) && (!from || formatToDateString(s.endedAt ? new Date(s.endedAt) : clock) >= from)).sort((a, b) => a.startedAt.localeCompare(b.startedAt)).map(s => <View key={s.id} style={card}>{text(`${new Date(s.startedAt).toLocaleString()} → ${s.endedAt ? new Date(s.endedAt).toLocaleString() : 'Em andamento'}`)}{text(`${s.label} · ${{ manual: 'Cronômetro livre', focus: 'Foco', break: 'Pausa', background: 'Atividade paralela' }[s.kind]} · ${sessionMinutes(s, clock).toFixed(1)} min`)}<View style={{ height: 10, borderRadius: 5, backgroundColor: c.line, overflow: 'hidden', marginTop: 4 }}><View style={{ height: 10, backgroundColor: c.gold, width: `${Math.min(100, Math.max(4, sessionMinutes(s, clock) / 480 * 100))}%` }} /></View></View>)}
         </>}
         {!isFullScreen && tab === 'templates' && <>
           {section('Modelos reutilizáveis')}{text('Salve uma tarefa como modelo pelo formulário de edição. Cada uso cria um novo ritual com um único toque, checklist reiniciado e prazo para hoje.')}
+          {!data.state?.templates.length && text('Seu acervo ainda não tem modelos. Abra uma tarefa existente, toque em Editar e escolha Salvar como modelo.')}
           {(data.state?.templates ?? []).map(t => <View key={t.id} style={card}>{text(t.name)}<Action label="Instanciar modelo com 1 toque" selected disabled={busy} onPress={() => void run(() => mutate(() => taskRepository.instantiateTemplate(t.id)), 'Novo ritual criado para hoje.')} /><Action label="Excluir modelo" disabled={busy} onPress={() => void run(() => mutate(() => taskRepository.deleteTemplate(t.id)))} /></View>)}
         </>}
         {!isFullScreen && tab === 'goals' && <>
@@ -318,7 +322,7 @@ export function ProductivityModal({
             const p = goalProgress(g, goals, data.tasks);
             return (
               <View key={g.id} style={card}>
-                {text(`${g.title} · ${g.period} · até ${g.dueDate}`)}
+                {text(`${g.title} · ${{ year: 'Anual', semester: 'Semestral', quarter: 'Trimestral', month: 'Mensal' }[g.period]} · até ${g.dueDate.split('-').reverse().join('/')}`)}
                 {g.parentId && text(`Parte de: ${goals.find(parentGoal => parentGoal.id === g.parentId)?.title}`)}
                 {text(`${p.completed}/${p.target} tarefas concluídas`)}
                 <View style={{ height: 8, backgroundColor: c.line, marginBottom: 8 }}>
@@ -383,24 +387,30 @@ export function ProductivityModal({
         </>}
         {!isFullScreen && tab === 'settings' && <>
           {section('Preferências')}
+          <FormSection title="Aparência" description="Tema, modo noturno, densidade e layout" initiallyOpen>
           <Choices label="Tema" value={data.preferences.theme} options={ [['arcane', 'Arcano'], ['forest', 'Floresta'], ['ocean', 'Oceano']] } onChange={theme => preference({ theme })} />
           <Choices label="Modo noturno" value={data.preferences.nightMode} options={ [['off', 'Desativado'], ['on', 'Ativado'], ['auto', 'Por horário']] } onChange={nightMode => preference({ nightMode })} />
-          <NumberPreference label="Início da noite (hora 0–23)" value={data.preferences.nightStart} save={nightStart => preference({ nightStart })} />
-          <NumberPreference label="Fim da noite (hora 0–23)" value={data.preferences.nightEnd} save={nightEnd => preference({ nightEnd })} />
+          {data.preferences.nightMode === 'auto' && <><NumberPreference label="Início da noite (hora 0–23)" value={data.preferences.nightStart} save={nightStart => preference({ nightStart })} />
+          <NumberPreference label="Fim da noite (hora 0–23)" value={data.preferences.nightEnd} save={nightEnd => preference({ nightEnd })} /></>}
           <Choices label="Densidade" value={data.preferences.density} options={ [['comfortable', 'Confortável'], ['compact', 'Compacta']] } onChange={density => preference({ density })} />
           <Choices label="Layout inicial" value={data.preferences.layout} options={ [['list', 'Lista'], ['kanban', 'Kanban'], ['matrix', 'Matriz']] } onChange={layout => preference({ layout })} />
+          </FormSection>
+          <FormSection title="Ritmo e metas" description="Energia, meta diária e cronômetros">
           <Choices label="Energia atual para sugestões" value={data.preferences.energy} options={ [['auto', 'Inferir por horário e histórico'], ['low', 'Baixa'], ['medium', 'Média'], ['high', 'Alta']] } onChange={energy => preference({ energy })} />
           <TextPreference label="Contexto atual" value={data.preferences.context} save={context => preference({ context })} />
           <NumberPreference label="Meta mínima diária" value={data.preferences.dailyGoal} save={dailyGoal => preference({ dailyGoal })} />
           <NumberPreference label="Duração do foco (minutos)" value={data.preferences.focusMinutes} save={focusMinutes => preference({ focusMinutes })} />
           <NumberPreference label="Duração da pausa (minutos)" value={data.preferences.breakMinutes} save={breakMinutes => preference({ breakMinutes })} />
           <Action label={`Cronômetro automático ao iniciar tarefa: ${data.preferences.autoTimer ? 'ativado' : 'desativado'}`} onPress={() => preference({ autoTimer: !data.preferences.autoTimer })} />
+          </FormSection>
+          <FormSection title="Alertas e permissões" description="Notificações, localização e push Android">
           <Action label="Ativar notificações locais" disabled={busy} onPress={() => void run(async () => { await requestNotifications(); await reconcileReminders(data.tasks, sessions); }, 'Notificações ativadas.')} />
           {text('Localização: ao autorizar acesso em segundo plano, o Android poderá avisar quando você entrar nas regiões configuradas nas tarefas.')}
           <Action label="Autorizar geofences em segundo plano" disabled={busy} onPress={() => void run(async () => { await enableGeofencing(); await reconcileReminders(data.tasks, sessions); }, 'Lembretes por localização ativados.')} />
           <Field label="Project ID do EAS (push Android / FCM)" value={pushProject} onChange={setPushProject} />
           <Action label="Registrar este dispositivo para push (FCM)" disabled={busy} onPress={() => void run(() => schedulePush(data.tasks, pushProject), 'Dispositivo registrado.')} />
           {!!data.deviceError && text(data.deviceError)}
+          </FormSection>
         </>}
         {!isFullScreen && tab === 'sync' && <>
           {section('Sincronização e backup criptografado')}{text(data.syncStatus)}

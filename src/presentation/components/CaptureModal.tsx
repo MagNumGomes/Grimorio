@@ -77,7 +77,7 @@ export function CaptureModal({
         }}
       />
     )}
-    <Action label="Interpretar e revisar passos" disabled={recognizing || starting || saving} onPress={() => { try { const next = interpretTaskText(text); setProposal(next); setSelected(next.subtasks); setError(''); } catch (e) { setError((e as Error).message); } }} />
+    <Action label="Interpretar e revisar passos" disabled={recognizing || starting || saving || !text.trim()} onPress={() => { try { const next = interpretTaskText(text); setProposal(next); setSelected(next.subtasks); setError(''); } catch (e) { setError((e as Error).message); } }} />
     {!!error && <Text accessibilityRole="alert" style={{ color: c.crimson }}>{error}</Text>}
     {proposal && <View style={{ marginTop: 16 }}><Text style={{ color: c.ink, fontWeight: '700' }}>{proposal.title}</Text><Text style={{ color: c.ink, marginVertical: 8 }}>{proposal.explanation}</Text>{proposal.warnings.map(w => <Text key={w} style={{ color: c.crimson }}>{w}</Text>)}
       <Text style={{ color: c.ink, marginTop: 12 }}>Subtarefas sugeridas (toque para incluir/remover)</Text>

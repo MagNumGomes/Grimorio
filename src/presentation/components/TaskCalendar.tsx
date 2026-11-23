@@ -10,7 +10,7 @@ export function TaskCalendar({ tasks, renderTask, onCreate }: { tasks: Task[]; r
   const c = useColors(); const [selected, setSelected] = useState(getTodayDateString()); const [mode, setMode] = useState<CalendarMode>('month');
   const days = calendarDays(selected, mode), scheduled = calendarTasks(tasks, selected);
   const taskCount = (count: number) => `${count} ${count === 1 ? 'tarefa' : 'tarefas'}`;
-  const unscheduled = tasks.filter(t => !t.archived && !t.dueDate).length;
+  const unscheduled = tasks.filter(t => !t.archived && !t.dueDate && !t.scheduledStart).length;
   return <View style={{ marginVertical: 8 }}>
     <Choices label="Calendário" value={mode} options={ [['day', 'Dia'], ['week', 'Semana'], ['month', 'Mês']] } onChange={setMode} />
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
@@ -24,7 +24,7 @@ export function TaskCalendar({ tasks, renderTask, onCreate }: { tasks: Task[]; r
     <Text style={{ color: c.ink, fontWeight: '700', marginVertical: 16 }}>{localCalendarDate(selected).toLocaleDateString('pt-BR')} · {taskCount(scheduled.length)}</Text>
     {onCreate && <Action label="+ Ritual neste dia" onPress={() => onCreate(selected)} />}
     {scheduled.map(task => <View key={task.id}>{renderTask(task)}</View>)}
-    {!scheduled.length && <Text style={{ color: c.muted, marginBottom: 12 }}>Nenhuma tarefa com prazo neste dia.</Text>}
+    {!scheduled.length && <Text style={{ color: c.muted, marginBottom: 12 }}>Nenhuma tarefa planejada ou com prazo neste dia.</Text>}
     <Text style={{ color: c.muted, marginTop: 8 }}>{unscheduled === 1 ? '1 tarefa sem prazo fica disponível na lista.' : `${unscheduled} tarefas sem prazo ficam disponíveis na lista.`}</Text>
   </View>;
 }

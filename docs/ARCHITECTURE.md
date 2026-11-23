@@ -36,7 +36,8 @@ index.ts → HomeScreen → useTasks → TaskRepository → AsyncStorage
 
 ## Regras e interface
 
-- `HomeScreen`: Lista, Kanban, Matriz, Agenda, Projetos, pastas e anéis de progresso. Arraste entre pastas usa `PanResponder`; Kanban usa ações por botão.
+- `HomeScreen`: Lista, Kanban, Matriz, Agenda, Projetos, pastas e anéis de progresso. Pastas e `KanbanBoard` usam `PanResponder`, mantendo ações por botão.
+- `InsightsModal`: relatórios SVG, planejamento por agenda, carga/delegação, importação CSV/texto, Google Tasks, slides e captura PNG. Regras isoladas em `reports`, `scheduling`, `taskImport` e `dependencies`; detalhes em [Sprint 3](SPRINT-3.md).
 - `ProductivityModal`: foco, histórico pesquisável, modelos, metas, preferências e nuvem. Sessões calculam duração por timestamps, sem depender de JavaScript contínuo em segundo plano.
 - Busca: índice de tokens/documentos normalizados em memória, com comentários e inclusão opcional de arquivados.
 - Priorização e refinamento de esforço usam regras e histórico. O planejamento estratégico gera metas intermediárias e ações genéricas editáveis.

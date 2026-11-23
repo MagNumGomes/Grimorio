@@ -19,6 +19,6 @@ export function parseSharedList(raw: unknown): SharedList {
 }
 export function sharedTaskFields(task: Task | CreateTaskDTO | UpdateTaskDTO): Record<string, unknown> {
   const fields: Record<string, unknown> = {};
-  for (const key of ['title', 'description', 'notes', 'dueDate', 'dueTime', 'priority', 'category', 'estimatedMinutes', 'status', 'subtasks', 'attachments'] as const) if (task[key] !== undefined) fields[key] = task[key];
+  for (const key of ['title', 'description', 'notes', 'dueDate', 'dueTime', 'priority', 'category', 'estimatedMinutes', 'status', 'subtasks', 'attachments', 'predecessorIds'] as const) if (task[key] !== undefined) fields[key] = task[key];
   return fields;
 }

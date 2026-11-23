@@ -256,6 +256,8 @@ export function suggestTaskOrder(tasks: Task[], referenceDate = new Date(), cont
   return scored.sort((a, b) => {
     if (a.task.status !== 'done' && b.task.status === 'done') return -1;
     if (a.task.status === 'done' && b.task.status !== 'done') return 1;
+    const relative = (b.task.relativePriority ?? 0) - (a.task.relativePriority ?? 0);
+    if (relative) return relative;
 
     if (b.score !== a.score) {
       return b.score - a.score;

@@ -1,6 +1,6 @@
 # Manual do usuário — Grimório
 
-**Plataforma:** Android · **Atualização:** 09/11/2026
+**Plataforma:** Android · **Atualização:** 22/11/2026
 
 O Grimório ajuda a organizar tarefas, projetos e metas, acompanhar o tempo e manter o foco. No aplicativo, uma tarefa também é chamada de **ritual**.
 
@@ -254,3 +254,16 @@ O proprietário pode alterar permissões ou revogar acesso. Cada link identifica
 Ao comunicar um problema, informe a versão do Android, a ação realizada e a mensagem exibida. Não envie senha de criptografia, token ou links de convite em relatos públicos.
 
 Para consultar as funcionalidades planejadas e os limites de validação da versão, veja o [Product Backlog](PRODUCT-BACKLOG.md) e a [Análise de requisitos](ANALISE-REQUISITOS.md). A configuração técnica está na [Arquitetura](ARCHITECTURE.md).
+## Novidades da Sprint 3
+
+As ferramentas novas ficam em **Mais → Relatórios, planejamento, importação e apresentação**. Dependências e prioridade relativa ficam na edição da tarefa; responsáveis, nas listas compartilhadas. O Quadro permite arrastar pela alça `⠿` até o cabeçalho de destino. O widget Android requer reinstalar uma versão recompilada.
+
+Consulte [Sprint 3](SPRINT-3.md) para exemplos de CSV, conexão Google Tasks, cronogramas, slides, imagens e limites atuais.
+
+## Sua jornada arcana: XP, níveis e insígnias
+
+Na lista de rituais e em **Foco**, o cartão **Sua jornada arcana** mostra experiência, nível e meta diária. Toque em **Como ganhar XP?** para ver regras, exemplos e requisitos das três insígnias.
+
+Concluir uma tarefa rende **10 XP**, com **+10 XP** por prioridade Alta e **+5 XP** por retomada após o prazo. A cada **100 XP**, você sobe um nível, começando no nível 1. A tela de conclusão detalha a recompensa prevista antes da confirmação. Meta diária conta conclusões feitas hoje e não concede XP extra.
+
+As insígnias são **Primeiro ritual** (1 conclusão), **Constância** (10 conclusões) e **Mestre do foco** (500 XP). Reabrir ou excluir tarefas recalcula os pontos; arquivar os mantém. Nenhuma ferramenta depende do seu nível. Mais detalhes e propostas em [UI arcana](UI-ARCANA.md).

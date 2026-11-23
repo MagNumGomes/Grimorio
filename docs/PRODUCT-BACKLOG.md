@@ -33,17 +33,19 @@ Cada item expressa uma necessidade do usuário e o resultado esperado para seu a
 | 16 | Média | 5 | Desfazer/refazer ações principais, incluindo conclusão e exclusão, com persistência consistente. | R57 | Implementada |
 | 17 | Média | 21 | Anexar documentos, gravar áudio, ditar tarefas e criar por texto com data/passos interpretados. | R05, R13, R22, R36 | Implementada; validar arquivos, microfone e fala |
 | 18 | Média | 21 | Calendário diário/semanal/mensal; convites, permissões, edição, conclusão, comentários e autoria em listas compartilhadas. | R08, R25, R31, R55 | Calendário implementado; validar colaboração/SMTP |
-| 19 | Média | 13 | Relatórios semanais/mensais com concluídas, tempo médio, categorias, prazos, anéis e análise de atrasos. | R15, R30, R56 | Planejada; anéis básicos já existem |
-| 20 | Baixa | 5 | Widget Android para captura rápida pela tela inicial. | R17 | Planejada |
-| 21 | Média | 13 | Importar CSV/texto com validação e sincronizar com Google Tasks ou serviço equivalente. | R32, R37 | Planejada |
-| 22 | Alta | 13 | Bloquear início por predecessoras, liberar tarefas e atribuir subtarefas a membros com notificações. | R14, R23, R24 | Planejada; checklist local já existe |
-| 23 | Média | 13 | Gerar cronograma pela duração e agenda; evitar conflitos e escolher dias dentro de prazos flexíveis. | R28, R61, R62 | Planejada; leitura de agenda já existe |
-| 24 | Média | 10 | Comparar carga com disponibilidade, ordenar prioridades relativas e sugerir delegação/contatos. | R35, R43, R53 | Planejada |
-| 25 | Baixa | 3 | Gerar e compartilhar imagem legível de tarefas e status. | R50 | Planejada |
-| 26 | Baixa | 5 | Apresentar tarefas e projetos em slides navegáveis. | R60 | Planejada |
-| 27 | Alta | 5 | Arrastar cartões entre colunas Kanban, persistindo status e mantendo ações acessíveis. | R06 | Planejada |
+| 19 | Média | 13 | Relatórios semanais/mensais com concluídas, tempo médio, categorias, prazos, anéis e análise de atrasos. | R15, R30, R56 | Implementada; motivos declarados pelo usuário |
+| 20 | Baixa | 5 | Widget Android para captura rápida pela tela inicial. | R17 | Implementada; validar instalação e captura no aparelho |
+| 21 | Média | 13 | Importar CSV/texto com validação e sincronizar com Google Tasks ou serviço equivalente. | R32, R37 | Parcial: importação e sincronização manual; login OAuth integrado pendente |
+| 22 | Alta | 13 | Bloquear início por predecessoras, liberar tarefas e atribuir subtarefas a membros com notificações. | R14, R23, R24 | Parcial: regras e avisos individuais; push de atribuições com app encerrado pendente |
+| 23 | Média | 13 | Gerar cronograma pela duração e agenda; evitar conflitos e escolher dias dentro de prazos flexíveis. | R28, R61, R62 | Implementada; validar agenda Android |
+| 24 | Média | 10 | Comparar carga com disponibilidade, ordenar prioridades relativas e sugerir delegação/contatos. | R35, R43, R53 | Implementada com disponibilidade e contatos informados |
+| 25 | Baixa | 3 | Gerar e compartilhar imagem legível de tarefas e status. | R50 | Implementada; validar PNG e compartilhamento Android |
+| 26 | Baixa | 5 | Apresentar tarefas e projetos em slides navegáveis. | R60 | Implementada |
+| 27 | Alta | 5 | Arrastar cartões entre colunas Kanban, persistindo status e mantendo ações acessíveis. | R06 | Implementada com PanResponder; validar gesto Android |
 
 ## Condições de aceite
+
+Detalhes da implementação, acesso às telas e pendências da Sprint 3: [SPRINT-3.md](SPRINT-3.md).
 
 1. Validar regras e persistência por testes; exercitar os fluxos de interface no Android.
 2. Para integrações, comprovar permissões, falhas, reconexão e comportamento em segundo plano nos serviços reais.

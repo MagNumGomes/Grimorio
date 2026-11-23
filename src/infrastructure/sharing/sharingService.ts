@@ -63,7 +63,8 @@ export async function downloadSharedAttachments(access: SharedAccess, list: Shar
 export async function createSharedList(title: string, ownerName: string, tasks: Task[]) {
   const owner = await ownerConnection(); if (!owner) throw new Error('Configure o servidor em Foco → Nuvem antes de compartilhar.');
   for (const task of tasks) for (const a of task.attachments ?? []) await attachmentRepository.read(a);
-  const list = parseSharedList(await sharingRequest(owner, '/shares', { method: 'POST', body: JSON.stringify({ title, ownerName, tasks: tasks.map(sharedTaskFields) }) }));
+  if (tasks.some(t => t.predecessorIds?.some(id => !tasks.some(parent => parent.id === id)))) throw new Error('Selecione também as predecessoras das tarefas compartilhadas.');
+  const list = parseSharedList(await sharingRequest(owner, '/shares', { method: 'POST', body: JSON.stringify({ title, ownerName, sourceIds: tasks.map(t => t.id), tasks: tasks.map(task => sharedTaskFields({ ...task, subtasks: task.subtasks.map(s => ({ ...s, assigneeId: undefined })) })) }) }));
   const access = { ...owner, shareId: list.id }; let attachmentError: string | undefined;
   try { await uploadSharedAttachments(access, list); }
   catch (e) { attachmentError = `Lista criada, mas há anexos pendentes: ${(e as Error).message}. Use “Reenviar anexos locais pendentes”.`; }

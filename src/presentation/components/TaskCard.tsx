@@ -92,6 +92,9 @@ export function TaskCard({
 
   return (
     <View style={[styles.card, overdue && styles.cardOverdue, isDone && styles.cardDone]}>
+      {!!task.scheduledStart && <Text style={{ color: colors.muted, paddingBottom: 8 }}>Planejado: {new Date(task.scheduledStart).toLocaleString()} — {task.scheduledEnd ? new Date(task.scheduledEnd).toLocaleTimeString() : ''}</Text>}
+      {!!task.predecessorIds?.length && <Text style={{ color: colors.muted, paddingBottom: 8 }}>{task.predecessorIds.length} predecessora(s) vinculada(s)</Text>}
+      {!!task.relativePriority && <Text style={{ color: colors.muted, paddingBottom: 8 }}>Prioridade relativa: {task.relativePriority}</Text>}
       <View style={styles.mainRow}>
         {!isArchiveView && (
           <Pressable
@@ -237,7 +240,7 @@ export function TaskCard({
                 style={[styles.actionButton, styles.deleteButton]}
                 onPress={() => onDelete(task.id)}
                 accessibilityRole="button"
-                accessibilityLabel="Excluir ritual definitivamente"
+                accessibilityLabel="Excluir ritual do arquivo"
               >
                 <Text style={styles.deleteText}>✕ Excluir</Text>
               </Pressable>
@@ -280,18 +283,21 @@ const baseStyles = StyleSheet.create({
   card: {
     backgroundColor: colors.cardPaper,
     borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 18,
+    borderColor: colors.lineHighlight,
+    borderRadius: 12,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.plumLight,
     padding: 16,
     marginBottom: 12,
     shadowColor: colors.ink,
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
+    shadowOpacity: 0.08,
+    shadowRadius: 5,
     elevation: 1,
   },
   cardDone: {
     backgroundColor: '#f3ede1',
+    borderLeftColor: colors.sage,
   },
   cardOverdue: { borderLeftWidth: 3, borderLeftColor: colors.crimson },
   checkTarget: { minWidth: 48, minHeight: 48, alignItems: 'flex-start', justifyContent: 'flex-start', paddingTop: 2 },

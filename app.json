@@ -28,6 +28,7 @@
     },
     "plugins": [
       "./plugins/withDeepFocus.cjs",
+      "./plugins/withCaptureWidget.cjs",
       "expo-asset",
       "@react-native-community/datetimepicker",
       "expo-secure-store",

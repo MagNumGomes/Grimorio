@@ -124,6 +124,7 @@ export function TaskCard({
 
           {/* Metadata Chips */}
           <View style={styles.metaChips}>
+            {isDone && <View style={[styles.chip, { borderWidth: 1, borderColor: colors.sage }]}><Text style={styles.chipText}>{task.skipped ? '↻ Ocorrência pulada' : '✓ Selo · Concluída'}</Text></View>}
             {task.status === 'in_progress' && <View style={styles.chip}><Text style={styles.chipText}>Em andamento</Text></View>}
             <View style={styles.chip}>
               <Text style={styles.chipText}>{task.category}</Text>

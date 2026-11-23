@@ -7,6 +7,7 @@ import { useColors } from '../theme/ThemeProvider';
 import { currentReminderLocation, contextualReminder } from '../../infrastructure/device/reminders';
 import { parseDateTime } from '../../shared/utils/dateUtils';
 import { FormSection } from './FormSection';
+import { ArcaneHeading } from './ArcaneLanguage';
 
 export function TaskDetailsFields({ value, onChange, dueDate, projects, goals, task, history }: { value: TaskDetails; onChange: (value: TaskDetails) => void; dueDate: string; projects: Project[]; goals: Goal[]; task: Task; history: Task[] }) {
   const c = useColors();
@@ -38,6 +39,8 @@ export function TaskDetailsFields({ value, onChange, dueDate, projects, goals, t
   };
   return <View>
     <FormSection title="Dependências e planejamento" description="Predecessoras, janela flexível e prioridade relativa">
+      <ArcaneHeading term="chain" />
+      {(value.predecessorIds ?? []).map(id => { const predecessor = history.find(t => t.id === id); return predecessor?.status === 'done' ? null : <Text key={id} style={{ color: c.crimson, marginBottom: 8 }}>Aguardando concluir: {predecessor?.title ?? 'tarefa indisponível'}</Text>; })}
       <Text style={{ color: c.ink }}>Concluir antes de iniciar este ritual:</Text>
       {history.filter(t => t.id !== task.id).map(t => <Action key={t.id} label={`${t.status === 'done' ? '✓ ' : ''}${t.title}`} selected={value.predecessorIds?.includes(t.id)} onPress={() => set({ predecessorIds: value.predecessorIds?.includes(t.id) ? value.predecessorIds.filter(id => id !== t.id) : [...value.predecessorIds ?? [], t.id] })} />)}
       <Field label="Disponível a partir de (AAAA-MM-DD)" value={value.earliestDate ?? ''} onChange={earliestDate => set({ earliestDate })} />

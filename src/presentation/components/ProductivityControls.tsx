@@ -27,12 +27,14 @@ export function ProgressRing({
   label,
   subtitle,
   color,
+  symbol,
   size = 68,
 }: {
   percent: number;
   label: string;
   subtitle?: string;
   color?: string;
+  symbol?: string;
   size?: number;
 }) {
   const c = useColors();
@@ -53,10 +55,10 @@ export function ProgressRing({
           <Circle cx={size / 2} cy={size / 2} r={radius} fill={c.cardPaper} stroke={c.line} strokeWidth={stroke} />
           <Circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={activeColor} strokeWidth={stroke} strokeDasharray={`${circumference} ${circumference}`} strokeDashoffset={circumference * (1 - clamped / 100)} rotation={-90} origin={`${size / 2},${size / 2}`} />
         </Svg>
-        <Text style={{ color: c.ink, fontSize: 13, fontWeight: '800' }}>{clamped}%</Text>
+        <Text style={{ color: c.ink, fontSize: symbol ? 24 : 13, fontWeight: '800' }}>{symbol ?? `${clamped}%`}</Text>
       </View>
       <Text numberOfLines={2} style={{ color: c.ink, fontSize: 12, fontWeight: '700', marginTop: 4, textAlign: 'center' }}>
-        {label}
+        {label}{symbol ? ` · ${clamped}%` : ''}
       </Text>
       {!!subtitle && (
         <Text numberOfLines={1} style={{ color: c.muted, fontSize: 11, textAlign: 'center' }}>

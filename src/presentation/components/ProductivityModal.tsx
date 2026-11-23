@@ -21,6 +21,8 @@ import { DateTimeField } from './DateTimeField';
 import { VALID_CATEGORIES, VALID_PRIORITIES } from '../../domain/services/taskValidation';
 import { SectionTabs } from './SectionTabs';
 import { FormSection } from './FormSection';
+import { ArcaneHeading } from './ArcaneLanguage';
+import { FocusDial } from './FocusDial';
 
 type Data = ReturnType<typeof useTasks>;
 type Tab = 'focus' | 'history' | 'templates' | 'goals' | 'settings' | 'sync';
@@ -164,9 +166,10 @@ export function ProductivityModal({
           <StatusBar hidden />
           <ScrollView contentContainerStyle={{ padding: 24, maxWidth: 760, width: '100%', alignSelf: 'center', flexGrow: 1, justifyContent: 'center' }}>
             <Text style={{ color: c.goldDark, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 }}>
-              {deep ? 'FOCO PROFUNDO · INTERAÇÃO LIMITADA E NOTIFICAÇÕES BLOQUEADAS' : 'MODO TELA CHEIA · FOCO TOTAL NO CONTEÚDO'}
+              {deep ? 'FOCO PROFUNDO · INTERAÇÃO LIMITADA E NOTIFICAÇÕES BLOQUEADAS' : 'SANTUÁRIO · FOCO EM UMA TAREFA'}
             </Text>
             <Text style={{ color: c.ink, fontSize: 28, fontWeight: '800', marginVertical: 12 }}>{focusedTask.title}</Text>
+            {text('Santuário é seu espaço de foco. Pomodoro é uma sessão com duração definida; o círculo mostra o tempo restante. Encerrar registra o tempo, sem concluir a tarefa.')}
             <Text style={{ color: c.muted, fontSize: 14, marginBottom: 12 }}>
               {focusedTask.category} · Prioridade {focusedTask.priority} · Estimado: {focusedTask.estimatedMinutes} min
               {focusedTask.dueDate ? ` · Prazo: ${focusedTask.dueDate}${focusedTask.dueTime ? ` às ${focusedTask.dueTime}` : ''}` : ''}
@@ -196,10 +199,7 @@ export function ProductivityModal({
             {running.filter(s => s.taskId === focusedTask.id || s.kind === 'focus').map(s => (
               <View key={s.id} style={card}>
                 {text(`Cronômetro ativo · ${s.label}`)}
-                <Text style={{ color: c.goldDark, fontSize: 44, fontWeight: '800' }}>
-                  {Math.floor(s.plannedMinutes ? Math.max(0, s.plannedMinutes * 60 - sessionMinutes(s, clock) * 60) / 60 : sessionMinutes(s, clock))}:
-                  {String(Math.floor(s.plannedMinutes ? Math.max(0, s.plannedMinutes * 60 - sessionMinutes(s, clock) * 60) % 60 : sessionMinutes(s, clock) * 60 % 60)).padStart(2, '0')}
-                </Text>
+                <FocusDial elapsedMinutes={sessionMinutes(s, clock)} plannedMinutes={s.plannedMinutes} label={s.label} />
                 <Action label="Encerrar e registrar tempo" disabled={busy} onPress={() => void run(() => mutate(() => taskRepository.stopSession(s.id)))} />
               </View>
             ))}
@@ -243,7 +243,7 @@ export function ProductivityModal({
     <View style={{ flex: 1, backgroundColor: c.paper }}>
       <StatusBar hidden={isFullScreen} style={night ? 'light' : 'dark'} />
       <ModalHeader
-        title={deep ? 'Foco profundo (bloqueio ativo)' : focusDayActive ? 'Foco do dia · Pomodoro ativo' : tab === 'focus' ? 'Seu espaço de foco' : tabs.find(([key]) => key === tab)?.[1] ?? 'Seu grimório'}
+        title={deep ? 'Foco profundo (bloqueio ativo)' : focusDayActive ? 'Foco do dia · Pomodoro ativo' : tab === 'focus' ? 'Santuário · Foco' : tabs.find(([key]) => key === tab)?.[1] ?? 'Seu grimório'}
         onClose={deep ? () => void run(toggleDeep) : focusDayActive ? () => setFocusDayActive(false) : onClose}
       />
       {!isFullScreen && <SectionTabs label="Ferramentas do grimório" value={tab} options={tabs} onChange={setTab} />}
@@ -251,7 +251,7 @@ export function ProductivityModal({
         {!isFullScreen && tab === 'focus' && <ArcaneJourney tasks={data.tasks} dailyGoal={data.preferences.dailyGoal} reference={clock} />}
         {!!message && <Text accessibilityRole="alert" style={{ color: c.ink, backgroundColor: c.line, padding: 12, marginVertical: 10 }}>{message}</Text>}
         {(tab === 'focus' || isFullScreen) && <>
-          {section('Um ritual de cada vez')}
+          <ArcaneHeading term="sanctuary" />
           {!focusDayActive ? (
             <Action
               label={`✦ Ativar Foco do Dia e iniciar Pomodoro (${data.preferences.focusMinutes} min)`}
@@ -267,9 +267,10 @@ export function ProductivityModal({
           )}
           {running.map(s => <View key={s.id} style={card}>
             {text(`${s.kind === 'background' ? '♫ Atividade paralela' : s.kind === 'break' ? 'Pausa' : 'Cronômetro Pomodoro'} · ${s.label}`)}
-            <Text style={{ color: c.goldDark, fontSize: 40, fontWeight: '800' }}>{Math.floor(s.plannedMinutes ? Math.max(0, s.plannedMinutes * 60 - sessionMinutes(s, clock) * 60) / 60 : sessionMinutes(s, clock))}:{String(Math.floor(s.plannedMinutes ? Math.max(0, s.plannedMinutes * 60 - sessionMinutes(s, clock) * 60) % 60 : sessionMinutes(s, clock) * 60 % 60)).padStart(2, '0')}</Text>
+            <FocusDial elapsedMinutes={sessionMinutes(s, clock)} plannedMinutes={s.plannedMinutes} label={s.label} />
             <Action label="Encerrar e registrar tempo" disabled={busy} onPress={() => void run(() => mutate(() => taskRepository.stopSession(s.id)))} />
           </View>)}
+          {text('Recompor as energias significa fazer uma pausa. Escolha a duração abaixo.')}
           <Action label="Pausa de 10 minutos" disabled={busy || running.some(s => s.kind !== 'background')} onPress={() => void run(() => mutate(() => taskRepository.startSession({ label: 'Pausa de recuperação', kind: 'break', plannedMinutes: 10 })))} />
           <Action label={`Pausa personalizada · ${data.preferences.breakMinutes} min`} disabled={busy || running.some(s => s.kind !== 'background')} onPress={() => void run(() => mutate(() => taskRepository.startSession({ label: 'Pausa', kind: 'break', plannedMinutes: data.preferences.breakMinutes })))} />
           <Action
@@ -291,7 +292,7 @@ export function ProductivityModal({
           {!isFullScreen && <><Field label="Atividade de fundo (ex.: ouvir podcast)" value={backgroundLabel} onChange={setBackgroundLabel} /><Action label="Iniciar atividade paralela" disabled={busy || !backgroundLabel.trim() || running.some(s => s.kind === 'background')} onPress={() => void run(() => mutate(() => taskRepository.startSession({ label: backgroundLabel.trim(), kind: 'background' })))} /></>}
         </>}
         {!isFullScreen && tab === 'history' && <>
-          {section('Histórico completo e linha do tempo')}
+          <ArcaneHeading term="chronicles" />
           <Field label="Pesquisar no histórico (título, descrição, notas ou comentários)" value={historyQuery} onChange={setHistoryQuery} />
           <View style={{ marginBottom: 12 }}>
             <Text style={{ color: c.ink, fontWeight: '600', marginBottom: 6 }}>Conclusão de</Text>
@@ -311,9 +312,9 @@ export function ProductivityModal({
           {sessions.filter(s => (!to || formatToDateString(new Date(s.startedAt)) <= to) && (!from || formatToDateString(s.endedAt ? new Date(s.endedAt) : clock) >= from)).sort((a, b) => a.startedAt.localeCompare(b.startedAt)).map(s => <View key={s.id} style={card}>{text(`${new Date(s.startedAt).toLocaleString()} → ${s.endedAt ? new Date(s.endedAt).toLocaleString() : 'Em andamento'}`)}{text(`${s.label} · ${{ manual: 'Cronômetro livre', focus: 'Foco', break: 'Pausa', background: 'Atividade paralela' }[s.kind]} · ${sessionMinutes(s, clock).toFixed(1)} min`)}<View style={{ height: 10, borderRadius: 5, backgroundColor: c.line, overflow: 'hidden', marginTop: 4 }}><View style={{ height: 10, backgroundColor: c.gold, width: `${Math.min(100, Math.max(4, sessionMinutes(s, clock) / 480 * 100))}%` }} /></View></View>)}
         </>}
         {!isFullScreen && tab === 'templates' && <>
-          {section('Modelos reutilizáveis')}{text('Salve uma tarefa como modelo pelo formulário de edição. Cada uso cria um novo ritual com um único toque, checklist reiniciado e prazo para hoje.')}
+          <ArcaneHeading term="formula" />{text('Salve uma tarefa como modelo pelo formulário de edição. Cada uso cria um novo ritual com um único toque, checklist reiniciado e prazo para hoje.')}
           {!data.state?.templates.length && text('Seu acervo ainda não tem modelos. Abra uma tarefa existente, toque em Editar e escolha Salvar como modelo.')}
-          {(data.state?.templates ?? []).map(t => <View key={t.id} style={card}>{text(t.name)}<Action label="Instanciar modelo com 1 toque" selected disabled={busy} onPress={() => void run(() => mutate(() => taskRepository.instantiateTemplate(t.id)), 'Novo ritual criado para hoje.')} /><Action label="Excluir modelo" disabled={busy} onPress={() => void run(() => mutate(() => taskRepository.deleteTemplate(t.id)))} /></View>)}
+          {(data.state?.templates ?? []).map(t => <View key={t.id} style={card}>{text(t.name)}<Action label="Criar tarefa a partir do modelo" selected disabled={busy} onPress={() => void run(() => mutate(() => taskRepository.instantiateTemplate(t.id)), 'Nova tarefa criada para hoje.')} /><Action label="Excluir modelo" disabled={busy} onPress={() => void run(() => mutate(() => taskRepository.deleteTemplate(t.id)))} /></View>)}
         </>}
         {!isFullScreen && tab === 'goals' && <>
           {section('Planejamento estratégico e metas')}

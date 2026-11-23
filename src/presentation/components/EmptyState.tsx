@@ -19,7 +19,7 @@ export function EmptyState({ type, onAction }: EmptyStateProps) {
       glyph = '✧';
       title = 'O grimório está em branco';
       message = 'Inscreva seu primeiro ritual para iniciar o dia com propósito e foco.';
-      actionLabel = '+ Inscrever Primeiro Ritual';
+      actionLabel = '+ Criar primeira tarefa';
       break;
     case 'filtered-empty':
       glyph = '⌕';

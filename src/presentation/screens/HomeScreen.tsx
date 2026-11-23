@@ -30,6 +30,7 @@ import { KanbanBoard } from '../components/KanbanBoard';
 import { ArcaneJourney } from '../components/ArcaneJourney';
 import { ArcaneSigil } from '../components/ArcaneSigil';
 import { arcaneTitleFont } from '../theme/typography';
+import { ArcaneGuide, ArcaneHeading } from '../components/ArcaneLanguage';
 
 export default function HomeScreen() {
   const data = useTasks();
@@ -121,8 +122,8 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
       {view === 'list' && <View style={styles.summary}>
         <ArcaneSigil size={64} color={colors.goldLight} />
         <View style={{ flex: 1 }}>
-          <Text style={{ color: colors.goldLight, fontSize: 10, letterSpacing: 2, marginBottom: 6 }}>O CAPÍTULO DE HOJE</Text>
-          <Text style={styles.summaryTitle}>Um ritual de cada vez.</Text>
+          <Text style={{ color: colors.goldLight, fontSize: 10, letterSpacing: 2, marginBottom: 6 }}>A PÁGINA DE HOJE · SUAS TAREFAS</Text>
+          <Text style={styles.summaryTitle}>Um ritual, uma tarefa de cada vez.</Text>
           <Text style={styles.summaryText}>{todayTasks.length ? `${todayCompleted} de ${todayTasks.length} rituais com prazo hoje concluídos` : 'Seu próximo capítulo começa com um novo ritual.'}</Text>
           <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: todayPercent }} style={styles.track}><View style={[styles.fill, { width: `${todayPercent}%` }]} /></View>
         </View>
@@ -164,12 +165,12 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
     return <View style={[styles.project, { borderLeftColor: project.color ?? colors.gold }]}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.eyebrow}>{project.folder || 'Sem pasta'}</Text>
+          <Text style={styles.eyebrow}>CAPÍTULO · PROJETO · {project.folder || 'Sem pasta'}</Text>
           <Text style={styles.heading}>{project.icon || '◈'} {project.name}</Text>
           {!!project.description && <Text style={styles.subtitle}>{project.description}</Text>}
           <Text style={styles.subtitle}>{progress.completedTasks}/{progress.totalTasks} concluídos · {progress.progressPercent}%</Text>
         </View>
-        <ProgressRing percent={progress.progressPercent} label={project.name} subtitle={`${progress.completedTasks}/${progress.totalTasks}`} color={project.color ?? colors.gold} size={60} />
+        <ProgressRing symbol={project.icon || '◈'} percent={progress.progressPercent} label="Sigilo do projeto" subtitle={`${progress.completedTasks}/${progress.totalTasks}`} color={project.color ?? colors.gold} size={60} />
       </View>
       <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: progress.progressPercent }} style={styles.projectTrack}><View style={[styles.fill, { width: `${progress.progressPercent}%`, backgroundColor: project.color ?? colors.gold }]} /></View>
       <View style={styles.row}>
@@ -190,7 +191,7 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
     <View>
       {header}
       <View style={styles.project}>
-        <Text style={styles.heading}>Progresso do grimório</Text>
+        <ArcaneHeading term="chapter" />
         <Text style={styles.subtitle}>Percentual de tarefas concluídas por projeto e por categoria</Text>
         {data.projects.filter(p => !p.archived).length > 0 && (
           <>
@@ -310,7 +311,7 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
   return <SafeAreaView style={styles.container}>
     <StatusBar style={night ? 'light' : 'dark'} />
     <View style={styles.header}>
-      <View style={{ flex: 1 }}><Text style={styles.eyebrow}>✦ GRIMÓRIO · {getHeaderDateBr()}</Text><Text accessibilityRole="header" style={styles.title}>{view === 'projects' ? 'Projetos' : view === 'calendar' ? 'Calendário' : data.todayOnly ? 'Seu dia' : 'Seus rituais'}</Text></View>
+      <View style={{ flex: 1 }}><Text style={styles.eyebrow}>✦ GRIMÓRIO · {getHeaderDateBr()}</Text><Text accessibilityRole="header" style={styles.title}>{view === 'projects' ? 'Capítulos · Projetos' : view === 'calendar' ? 'Calendário' : data.todayOnly ? 'Seu dia' : 'Rituais · Tarefas'}</Text></View>
       <Pressable accessibilityRole="button" accessibilityLabel="Abrir foco, metas e preferências" onPress={() => { setFocusedTaskId(null); setProductivityOpen(true); }} style={styles.focusButton}><Text style={styles.link}>◷ Foco</Text></Pressable>
     </View>
     {view === 'list' && <FlatList data={data.processedTasks} keyExtractor={item => item.task.id} contentContainerStyle={styles.content} ListHeaderComponent={header} ListEmptyComponent={empty}
@@ -321,21 +322,22 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
     {view === 'kanban' && <FlatList scrollEnabled={!kanbanDragging} data={[0]} keyExtractor={String} contentContainerStyle={styles.content} ListHeaderComponent={header} renderItem={() => <KanbanBoard tasks={data.processedTasks.map(t => t.task)} renderTask={renderTask} onMove={move} onDragging={setKanbanDragging} />} />}
     {!keyboardVisible && <><View style={styles.createBar}>
       <Pressable accessibilityRole="button" accessibilityLabel="Capturar tarefa por voz ou texto" style={styles.captureButton} onPress={() => setCaptureOpen(true)}><Text style={styles.link}>✦ Capturar</Text></Pressable>
-      <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!data.error || data.loading }} style={[styles.button, (!!data.error || data.loading) && { opacity: 0.4 }]} disabled={!!data.error || data.loading} onPress={() => view === 'projects' ? setProjectOpen(true) : openCreate(data.projectFilter === 'all' ? undefined : data.projectFilter)}><Text style={styles.buttonText}>{view === 'projects' ? '+ Novo projeto' : '+ Novo ritual'}</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!data.error || data.loading }} style={[styles.button, (!!data.error || data.loading) && { opacity: 0.4 }]} disabled={!!data.error || data.loading} onPress={() => view === 'projects' ? setProjectOpen(true) : openCreate(data.projectFilter === 'all' ? undefined : data.projectFilter)}><Text style={styles.buttonText}>{view === 'projects' ? '+ Novo projeto' : '+ Nova tarefa'}</Text></Pressable>
     </View>
     <View style={styles.navigation}>
       {[
         { label: 'Hoje', icon: '⌂', active: data.todayOnly && view === 'list', press: () => { data.clearFilters(); data.setTodayOnly(true); setView('list'); } },
-        { label: 'Rituais', icon: '☷', active: !(data.todayOnly && view === 'list') && ['list', 'kanban', 'matrix'].includes(view), press: () => { data.clearFilters(); setView('list'); } },
+        { label: 'Tarefas', icon: '☷', active: !(data.todayOnly && view === 'list') && ['list', 'kanban', 'matrix'].includes(view), press: () => { data.clearFilters(); setView('list'); } },
         { label: 'Agenda', icon: '▦', active: view === 'calendar', press: () => { data.setTodayOnly(false); setView('calendar'); } },
         { label: 'Projetos', icon: '◈', active: view === 'projects', press: () => setView('projects') },
         { label: 'Mais', icon: '···', active: moreOpen, press: () => setMoreOpen(true) },
       ].map(item => <Pressable key={item.label} accessibilityRole="tab" accessibilityState={{ selected: item.active }} onPress={item.press} style={[styles.navItem, item.active && styles.navActive]}><Text style={[styles.navIcon, item.active && styles.navSelected]}>{item.icon}</Text><Text style={[styles.navLabel, item.active && styles.navSelected]}>{item.label}</Text></Pressable>)}
     </View></>}
     <MobileModal visible={moreOpen} animationType="slide" onRequestClose={() => setMoreOpen(false)}>
-      <ModalHeader title="Seu grimório" onClose={() => setMoreOpen(false)} />
+      <ModalHeader title="Seu grimório · Ferramentas" onClose={() => setMoreOpen(false)} />
       <ScrollView contentContainerStyle={{ padding: 20 }}>
         <Text style={styles.subtitle}>Ferramentas para organizar, compartilhar e acompanhar seu progresso.</Text>
+        <ArcaneGuide />
         <Action label="◈ Relatórios, planejamento, importação e apresentação" onPress={() => { setMoreOpen(false); setInsightsOpen(true); }} />
         <Action label="◷ Foco, histórico, metas e preferências" onPress={() => { setMoreOpen(false); setFocusedTaskId(null); setProductivityOpen(true); }} />
         <Action label="↗ Listas compartilhadas e convites" onPress={() => { setMoreOpen(false); setSharing({ selectedIds: data.processedTasks.map(t => t.task.id) }); }} />

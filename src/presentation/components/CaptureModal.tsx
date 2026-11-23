@@ -6,6 +6,7 @@ import type { CaptureProposal } from '../../domain/entities/capture';
 import { interpretTaskText } from '../../domain/services/naturalLanguageCapture';
 import { Action, Field } from './ProductivityControls';
 import { useColors } from '../theme/ThemeProvider';
+import { ArcaneHeading } from './ArcaneLanguage';
 
 export function CaptureModal({
   onClose,
@@ -46,7 +47,8 @@ export function CaptureModal({
     } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível iniciar a transcrição.'); }
     finally { if (mounted.current) setStarting(false); }
   };
-  return <Modal visible animationType="slide" onRequestClose={onClose}><ModalHeader title="Assistente de Planejamento e Voz" onClose={onClose} /><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, backgroundColor: c.paper, flexGrow: 1 }}>
+  return <Modal visible animationType="slide" onRequestClose={onClose}><ModalHeader title="Escriba · Captura" onClose={onClose} /><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, backgroundColor: c.paper, flexGrow: 1 }}>
+    <ArcaneHeading term="scribe" />
     <Text style={{ color: c.ink, fontSize: 24, fontWeight: '700', marginVertical: 16 }}>Uma ideia vira um ritual.</Text>
     <Text style={{ color: c.muted, marginBottom: 16 }}>Ex.: "apresentar relatório na sexta às 14h". O assistente interpreta a data, gera subtarefas e pode criar a tarefa automaticamente.</Text>
     <Field label="Descreva sua tarefa em linguagem natural" value={text} multiline onChange={value => { setText(value); setProposal(undefined); }} />

@@ -276,7 +276,7 @@ export function TaskFormModal({
                   {isEditing ? 'SEU GRIMÓRIO' : 'UM NOVO PASSO'}
                 </Text>
                 <Text style={styles.sheetTitle}>
-                  {isEditing ? 'Editar ritual' : 'Novo ritual'}
+                  {isEditing ? 'Editar tarefa · Ritual' : 'Nova tarefa · Ritual'}
                 </Text>
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel="Fechar formulário" disabled={submitting} onPress={onClose} style={styles.closePressable}>

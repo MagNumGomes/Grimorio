@@ -15,6 +15,7 @@ import { EmptyState } from './EmptyState';
 import { useColors, useThemeStyles } from '../theme/ThemeProvider';
 import { Field } from './ProductivityControls';
 import { arcaneTitleFont } from '../theme/typography';
+import { ArcaneHeading } from './ArcaneLanguage';
 
 interface ArchivedTasksModalProps {
   visible: boolean;
@@ -52,7 +53,7 @@ export function ArchivedTasksModal({
             <View style={{ flex: 1 }}>
               <Text style={styles.sheetEyebrow}>MEMÓRIA DOS RITUAIS</Text>
               <Text style={styles.sheetTitle}>
-                Arquivo Sagrado ({archivedTasks.length})
+                Crônicas · Arquivo ({archivedTasks.length})
               </Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Fechar arquivo" onPress={onClose} style={styles.closePressable}>
@@ -66,6 +67,7 @@ export function ArchivedTasksModal({
           </Text>
 
           {error && <Text accessibilityRole="alert" style={{ color: colors.crimson }}>{error}</Text>}
+          <ArcaneHeading term="archive" />
           {!!archivedTasks.length && <Field label="Buscar no arquivo pelo título" value={query} onChange={setQuery} />}
           <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false}>
             {archivedTasks.length === 0 ? (

@@ -158,7 +158,7 @@ export function ProjectModal({ visible, onClose, onSubmit }: ProjectModalProps) 
               {errors.folder && <Text style={styles.errorText}>{errors.folder}</Text>}
             </View>
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Ícone Simbólico</Text>
+              <Text style={styles.label}>Sigilo · Símbolo do projeto</Text>
               <View style={styles.iconGrid}>
                 {ICON_PRESETS.map((icon) => (
                   <Pressable

@@ -1,5 +1,32 @@
 # Direção visual — um grimório que ajuda a agir
 
+## Tematização de escopo preservado — branch dev
+
+O projeto anterior à tematização foi publicado em `dev` no commit `d2aeffd`. Esta etapa aplica a identidade de livro arcano aos recursos existentes, sem alterar regras de tarefas, XP, modelos ou sincronização.
+
+### Entregue
+
+- Vocabulário centralizado em `ArcaneLanguage.tsx`, com nome funcional e explicação contextual. Guia acessível em **Mais → Guia de palavras e símbolos**.
+- Navegação **Tarefas** e ação **Nova tarefa**, mantendo **Rituais · Tarefas** no título. Verbos dos controles continuam funcionais.
+- Selo de conclusão com texto no cartão; ocorrência pulada identificada separadamente.
+- Projetos apresentados como capítulos. O símbolo escolhido no cadastro é o sigilo e recebe um anel proporcional ao progresso, com percentual explícito.
+- Santuário de foco com círculo de tempo restante derivado do cronômetro existente. Cronômetros livres mostram tempo decorrido, sem percentual artificial. A explicação diferencia encerrar sessão de concluir tarefa.
+- Escriba com explicação da captura local e do rascunho; fórmulas explicadas como modelos de tarefas, preservando criação direta.
+- Observatório com explicação dos relatórios; reserva de energia com comparação numérica de carga e disponibilidade e barra de ocupação.
+- Crônicas com distinção explícita entre histórico de realizações e arquivo de tarefas.
+- Pergaminho compartilhável com borda, selo decorativo e estados legíveis.
+- Dependências explicadas na edição, com nomes das tarefas pendentes.
+
+### Limites e requisitos
+
+Esta entrega é de apresentação e orientação. As lacunas funcionais do Sprint 3 continuam registradas em `SPRINT-3.md` e `ANALISE-REQUISITOS.md`: autenticação/sincronização automática Google, inferência de atrasos, delegação histórica, prioridades par a par, planejamento automático e captura direta pelo widget, entre outras aceitações pendentes. A tematização não representa conclusão dessas lacunas.
+
+Não foram incorporadas novas regras de recompensa, familiar, personalização do livro, áudio ambiente ou novos fluxos diários. Os elementos adicionados são estáticos, sem animação contínua ou manutenção da tela ligada.
+
+### Verificação
+
+Tipagem e 82 testes aprovados por `npm run check`; exportação web aprovada. Navegação no preview confirmou o menu Mais e a abertura do guia, além dos rótulos funcionais e selo da tarefa concluída na árvore de acessibilidade. Validação visual integral, TalkBack, fontes ampliadas e interação Android continuam pendentes no aparelho.
+
 ## Aplicado
 
 - **Pergaminho e tinta violeta:** superfícies claras quentes, cabeçalhos serifados, linhas douradas e texto de leitura em fonte de sistema. Modo noturno com superfícies ameixa e texto claro.

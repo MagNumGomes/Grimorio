@@ -21,6 +21,8 @@ import { isValidDateFormat } from '../../domain/services/taskValidation';
 import { DateTimeField } from './DateTimeField';
 import { SectionTabs } from './SectionTabs';
 import { FormSection } from './FormSection';
+import { ArcaneHeading } from './ArcaneLanguage';
+import { ArcaneSigil } from './ArcaneSigil';
 
 export function InsightsModal({ data, onClose }: { data: ReturnType<typeof useTasks>; onClose: () => void }) {
   const c = useColors();
@@ -59,6 +61,7 @@ export function InsightsModal({ data, onClose }: { data: ReturnType<typeof useTa
         {!isValidDateFormat(date) && <Text accessibilityRole="alert" style={{ color: c.crimson, marginTop: 8 }}>Informe uma data válida no formato AAAA-MM-DD.</Text>}
       </View>}
       {tab === 'reports' && <>
+        <ArcaneHeading term="observatory" />
         <Choices label="Período" value={period} options={ [['week', 'Semana'], ['month', 'Mês']] } onChange={setPeriod} />
         {report && <>
           {heading(`${report.start.toLocaleDateString()} — ${new Date(+report.end - 1).toLocaleDateString()}`)}
@@ -75,6 +78,7 @@ export function InsightsModal({ data, onClose }: { data: ReturnType<typeof useTa
         </>}
       </>}
       {tab === 'planning' && <>
+        <ArcaneHeading term="energy" />
         <Field label="Dias no horizonte (1–90)" numeric value={days} onChange={v => { setDays(v); setPlan(undefined); }} />
         <Field label="Hora inicial (0–23)" numeric value={startHour} onChange={v => { setStartHour(v); setPlan(undefined); }} />
         <Field label="Hora final (1–24)" numeric value={endHour} onChange={v => { setEndHour(v); setPlan(undefined); }} />
@@ -82,7 +86,8 @@ export function InsightsModal({ data, onClose }: { data: ReturnType<typeof useTa
         <Action label="Gerar cronograma com agenda do dispositivo" disabled={busy || Platform.OS === 'web' || !isValidDateFormat(date)} onPress={() => void run(() => generate(true))} />
         <Action label={busy ? 'Calculando…' : 'Gerar apenas com disponibilidade informada'} disabled={busy || !isValidDateFormat(date)} onPress={() => void run(() => generate(false))} />
         {plan && <>
-          {text(`Carga: ${plan.load} min · Disponibilidade: ${Math.round(plan.capacity)} min · Excesso: ${Math.round(plan.overload)} min`)}
+          {text(`Você planejou ${plan.load} min de tarefas para ${Math.round(plan.capacity)} min disponíveis. Excesso: ${Math.round(plan.overload)} min.`)}
+          <View accessibilityRole="progressbar" accessibilityLabel="Uso do tempo disponível; excesso informado acima" accessibilityValue={{ min: 0, max: 100, now: Math.round(Math.min(100, plan.capacity > 0 ? plan.load / plan.capacity * 100 : plan.load > 0 ? 100 : 0)) }} style={{ height: 16, borderRadius: 8, backgroundColor: c.line, overflow: 'hidden' }}><View style={{ height: 16, width: `${Math.min(100, plan.capacity > 0 ? plan.load / plan.capacity * 100 : plan.load > 0 ? 100 : 0)}%`, backgroundColor: plan.overload > 0 ? c.crimson : c.sage }} /></View>
           {plan.slots.map(slot => <View key={slot.taskId}>{text(`${data.tasks.find(t => t.id === slot.taskId)?.title}: ${new Date(slot.start).toLocaleString()} — ${new Date(slot.end).toLocaleTimeString()}`)}</View>)}
           {plan.unscheduled.map(item => <View key={item.taskId}>{text(`${data.tasks.find(t => t.id === item.taskId)?.title}: ${item.reason}`)}</View>)}
           <Action label="Salvar horários planejados" disabled={busy || !plan.slots.length} onPress={() => void run(async () => { await data.mutate(() => taskRepository.saveSchedule(plan.slots, planRevisions.current)); setMessage('Cronograma salvo nas tarefas. Os prazos foram preservados.'); setPlan(undefined); })} />
@@ -119,10 +124,12 @@ export function InsightsModal({ data, onClose }: { data: ReturnType<typeof useTa
         {current ? <View accessibilityLiveRegion="polite" style={{ padding: 24, borderWidth: 1, borderColor: c.gold, borderRadius: 16, minHeight: 260 }}>{text(`${Math.min(slide + 1, slides.length)} / ${slides.length}`)}{heading(current.title)}{text(current.body)}{text(current.detail)}</View> : text('Nenhuma tarefa ou projeto para apresentar.')}
         <Action label="← Slide anterior" disabled={slide <= 0} onPress={() => setSlide(n => n - 1)} /><Action label="Próximo slide →" disabled={slide >= slides.length - 1} onPress={() => setSlide(n => n + 1)} />
         <FormSection title="Imagem da lista filtrada" description={`${selected.length} tarefas · até 8 por imagem`}>
+        <ArcaneHeading term="parchment" />
         {text('Até 8 tarefas por imagem, para manter a legibilidade.')}
         {Platform.OS === 'web' && text('A geração e o compartilhamento PNG estão disponíveis no Android.')}
-        <View ref={image} collapsable={false} style={{ padding: 20, backgroundColor: '#fffaf0' }}>
-          <Text style={{ color: '#403243', fontWeight: '800', fontSize: 24 }}>Grimório · Rituais</Text>
+        <View ref={image} collapsable={false} style={{ padding: 20, backgroundColor: '#fffaf0', borderWidth: 2, borderColor: '#96713c', borderRadius: 12 }}>
+          <ArcaneSigil size={44} color="#96713c" />
+          <Text style={{ color: '#403243', fontWeight: '800', fontSize: 24 }}>Grimório · Rituais e tarefas</Text>
           {selected.slice(imagePage * 8, imagePage * 8 + 8).map(t => <Text key={t.id} style={{ color: '#28202a', fontSize: 18, marginTop: 18 }}>{t.status === 'done' ? '✓' : t.status === 'in_progress' ? '◷' : '○'} {t.title}{'\n'}<Text style={{ fontSize: 14 }}>{t.category} · {t.dueDate || 'Sem prazo'} · {t.status === 'done' ? 'Concluída' : t.status === 'in_progress' ? 'Em andamento' : 'A fazer'}</Text></Text>)}
           <Text style={{ color: '#403243', marginTop: 20 }}>Página {imagePage + 1} / {Math.max(1, Math.ceil(selected.length / 8))}</Text>
         </View>

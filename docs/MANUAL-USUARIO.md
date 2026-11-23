@@ -267,3 +267,24 @@ Na lista de rituais e em **Foco**, o cartão **Sua jornada arcana** mostra exper
 Concluir uma tarefa rende **10 XP**, com **+10 XP** por prioridade Alta e **+5 XP** por retomada após o prazo. A cada **100 XP**, você sobe um nível, começando no nível 1. A tela de conclusão detalha a recompensa prevista antes da confirmação. Meta diária conta conclusões feitas hoje e não concede XP extra.
 
 As insígnias são **Primeiro ritual** (1 conclusão), **Constância** (10 conclusões) e **Mestre do foco** (500 XP). Reabrir ou excluir tarefas recalcula os pontos; arquivar os mantém. Nenhuma ferramenta depende do seu nível. Mais detalhes e propostas em [UI arcana](UI-ARCANA.md).
+# Palavras do Grimório: guia rápido
+
+Os nomes arcanos acompanham funções comuns. Você pode consultar **Mais → Guia de palavras e símbolos** a qualquer momento; as telas também explicam seus termos.
+
+| Nome na interface | Significado |
+| --- | --- |
+| Ritual | Tarefa que você quer realizar. |
+| Capítulo | Projeto que reúne tarefas. |
+| Sigilo | Símbolo escolhido para identificar um projeto; o anel mostra seu progresso. |
+| Selo de conclusão | Marca visual de tarefa concluída; uma ocorrência pulada tem outro rótulo. |
+| Santuário | Área de foco e cronômetros. Pomodoro é uma sessão com duração definida, seguida de pausa. |
+| Escriba | Assistente local de captura por texto e voz, que prepara um rascunho. |
+| Observatório | Relatórios de produtividade com seus dados registrados. |
+| Crônicas | Histórico e arquivo, em áreas separadas. Arquivar não significa concluir. |
+| Fórmula | Modelo reutilizável que cria uma tarefa para hoje com passos reiniciados. |
+| Reserva de energia | Comparação de esforço estimado com tempo disponível, em minutos. |
+| Encadeamento | Dependências: tarefas que precisam terminar antes de outras. |
+| Pergaminho compartilhável | Imagem da lista de tarefas para compartilhar. |
+| XP / insígnia | Pontos de experiência / marca de progresso. Consulte “Como ganhar XP?” na jornada. |
+
+**Para começar:** toque em **Nova tarefa**, informe o título e salve. Use **Foco** para trabalhar com um cronômetro. Encerrar uma sessão registra tempo; concluir a tarefa é uma ação separada. Os nomes temáticos não exigem etapas adicionais.

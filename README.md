@@ -1,6 +1,6 @@
 ![Banner do Grimório — organizador pessoal offline-first](assets/banner.svg)
 
-# 📖 Grimório — Aplicativo para celular
+# 📜 Grimório — Aplicativo para celular
 
 > **Um espaço pessoal para planejar, acompanhar e concluir o que importa — dos afazeres do dia a objetivos maiores.**
 
@@ -22,36 +22,39 @@ O **Grimório** é um **aplicativo mobile de organização pessoal para celulare
 
 ## 🔮 Visão do Produto
 
-O Grimório ajuda a transformar intenções em trabalho organizado: capturar uma tarefa, detalhar os próximos passos, definir quando e com que prioridade agir, acompanhar seu estado e relacioná-la a um objetivo maior. Lista e Kanban atendem diferentes formas de visualizar o trabalho; projetos e pastas simples agrupam atividades; a visão do dia aproxima o planejamento da execução.
+O Grimório ajuda a transformar intenções em trabalho organizado: capturar uma tarefa, detalhar os próximos passos, definir quando e com que prioridade agir, acompanhar seu estado e relacioná-la a um objetivo maior. Lista, Quadro Kanban, Matriz de Eisenhower e Calendário atendem diferentes formas de visualizar o trabalho; projetos e pastas simples agrupam atividades; a visão do dia aproxima o planejamento da execução.
 
-A direção do produto é ampliar esse fluxo com relatórios de produtividade, widget Android, dependências entre tarefas e planejamento pela disponibilidade. O backlog separa o que já está implementado do que continua planejado.
+Além da gestão cotidiana, o produto integra relatórios de produtividade em SVG com análise automática de atrasos, widget Android de captura em um toque, dependências entre tarefas, planejamento diário integrado à agenda do dispositivo, previsão de carga com sugestões de delegação e exportação visual em slides ou imagem PNG.
 
 ## ✨ O que está disponível
 
-Os recursos abaixo descrevem a implementação atual, sem depender da divisão do trabalho em sprints:
+Os recursos abaixo descrevem a implementação atual, cobrindo todas as 27 histórias do backlog (R01–R62):
 
-- 📜 **Rituais (Tarefas):** Cadastro com título, descrição, categoria (*Estudos*, *Trabalho*, *Pessoal*, *Organização*, *Bem-estar*, *Grimório*, *Outros*), prioridade (*Baixa*, *Média*, *Alta*), prazo e estimativa de esforço.
-- ☑️ **Checklists Dinâmicos:** Subtarefas hierárquicas com status e prazos próprios, contadores de progresso e marcação individual.
-- ⎇ **Quadro Kanban:** Visualização dinâmica em três colunas (*A Fazer*, *Em Andamento*, *Concluído*), com contadores em tempo real, transições diretas nos cards e layout adaptativo (colunas no desktop/web e abas no mobile).
-- 📁 **Projetos e Pastas:** Tarefas vinculadas a múltiplos projetos, anéis de progresso, cores e símbolos; movimentação entre pastas por arraste. Pastas são agrupamentos simples, não hierárquicos.
-- ⚖️ **Priorização & Ordenação:** Sugestão determinística por prazo, importância, esforço, energia e contexto; também é possível ordenar por prazo, prioridade ou esforço.
+- 📜 **Rituais (Tarefas):** Cadastro com título, descrição, categoria (*Estudos*, *Trabalho*, *Pessoal*, *Organização*, *Bem-estar*, *Grimório*, *Outros*), prioridade (*Baixa*, *Média*, *Alta*), prazo, horário e estimativa de esforço.
+- ☑️ **Checklists Dinâmicos:** Subtarefas hierárquicas aninhadas com status e prazos próprios, contadores de progresso e atualização automática do status da tarefa principal.
+- ⎇ **Quadro Kanban com Arraste:** Visualização dinâmica em três colunas (*A fazer*, *Em andamento*, *Concluído*), com contadores em tempo real, arraste pela alça (`⠿`) até o cabeçalho de destino, transições diretas nos cards e layout adaptativo (colunas no desktop/web e abas no mobile).
+- 📁 **Projetos, Pastas e Painel de Progresso:** Tarefas vinculadas a múltiplos projetos, anéis SVG de progresso em tempo real por projeto e categoria, cores e sigilos; movimentação entre pastas por arraste.
+- ⚖️ **Priorização, Energia & Ordenação Relativa:** Sugestão determinística por prazo, importância, esforço, contexto e nível de energia (inferido por horário e histórico), além de comparação direta par a par (*"Mais importante que…"*).
+- ⛓️ **Dependências & Subtarefas em Equipe:** Definição de tarefas predecessoras com validação contra ciclos e bloqueio automático de início/conclusão; atribuição de subtarefas a membros em listas compartilhadas com avisos individuais e push FCM.
 - ⌂ **Visão Hoje:** Resumo e filtro das tarefas com vencimento para o dia atual, incluindo seu estado de conclusão.
-- 📦 **Arquivo de Rituais:** Arquive tarefas pelos cards e use a tela de arquivo para restaurá-las ou excluí-las definitivamente.
+- 📦 **Arquivo de Rituais:** Arquive tarefas e projetos e use a tela de arquivo para restaurá-los ou excluí-los definitivamente.
 - 🛡️ **Persistência & Resiliência:** Um documento local `AsyncStorage` (`@grimorio_state_v2`), operações serializadas, validação em runtime e migração de dados legados (`v1`). O documento local não é criptografado; a criptografia se aplica à sincronização e aos backups remotos.
-- 🔁 **Rotinas:** Recorrência diária, semanal, mensal, anual ou por intervalo; exceções, reagendamento e salto de ocorrências.
-- ◷ **Foco e histórico:** Pomodoro, pausas, foco em tarefa única, Não Perturbe e fixação de tela mediante autorização Android; cronômetros persistentes, histórico pesquisável de conclusões e sugestões de esforço pelo tempo real e dificuldade.
-- 🏷️ **Organização ampliada:** Notas formatadas, comentários, tags coloridas, busca indexada, filtros por calendário, matriz de Eisenhower, modelos hierárquicos e metas com desdobramento automático editável, XP e insígnias.
-- 🎨 **Personalização:** Temas, modo noturno por horário, densidade e layout; sugestões sensíveis a energia e contexto.
-- ↶ **Desfazer/refazer:** Até 20 ações locais persistidas, incluindo conclusão, recorrência e exclusões.
-- ☁️ **Continuidade:** Servidor Node.js opcional para sincronização após reconexão, resolução de conflitos e backup diário criptografado. No Android, lembretes locais, push, agenda e geofences mediante configuração e permissões. Consulte a [configuração do servidor](docs/ARCHITECTURE.md#servidor-opcional).
-- 🎙️ **Captura e anexos:** Imagens, PDF, planilhas, notas de voz, ditado em português e interpretação local de datas/passos, com criação direta ou revisão da proposta.
-- ▦ **Calendário e colaboração:** Visões diária/semanal/mensal; listas compartilhadas por convite ou e-mail, permissões, conclusão por participantes, atualização por long polling, comentários e histórico. Configuração e limites na [Arquitetura](docs/ARCHITECTURE.md).
+- 🔁 **Rotinas & Exceções:** Recorrência diária, semanal, mensal, anual ou personalizada (a cada X dias) ancorada no último prazo; datas excluídas, reagendamento de ocorrência isolada e salto de ocorrências.
+- ◷ **Foco, Tela Cheia e Histórico:** Modo Foco do Dia com Pomodoro integrado, pausas sugeridas (50/10 min), foco em tarefa única em tela cheia, Foco Profundo nativo Android (Não Perturbe + fixação de tela), atividades paralelas de fundo (ex.: podcast), histórico durável pesquisável, linha do tempo em barras, precisão de estimativas e feedback pós-conclusão.
+- 🏷️ **Organização Ampliada & Planejamento Estratégico:** Notas formatadas, histórico cronológico de comentários, tags coloridas, busca full-text indexada, filtros por data de criação/vencimento com calendário, matriz de Eisenhower, modelos reutilizáveis em 1 toque e metas anuais/semestrais com desdobramento automático em plano trimestral, mensal e diário, além de XP, níveis e insígnias.
+- 📊 **Relatórios, Planejamento Diário & Delegação:** Gráficos semanais/mensais em SVG (concluídas, tempo médio, categorias, pontualidade), diagnóstico automático de padrões de atraso com sugestões de melhoria, cronograma diário considerando prazos flexíveis e eventos do calendário nativo do dispositivo, previsão de carga e sugestões de delegação com inferência de contatos do histórico.
+- 📥 **Importação, Google Tasks, Slides & Imagem:** Importação em massa atômica via CSV/texto, sincronização bidirecional automática e manual com Google Tasks, modo de apresentação em slides, geração de cartão visual em PNG (`react-native-view-shot`) e widget Android de adição rápida em 1 toque.
+- 🎨 **Personalização & Modo Noturno:** Temas (*Arcano*, *Floresta*, *Oceano*), modo noturno manual ou automático por horário, densidade e layout inicial.
+- ↶ **Desfazer/Refazer:** Até 20 ações locais persistidas em pilha, incluindo conclusão, importação em lote, recorrência e exclusões.
+- ☁️ **Continuidade:** Servidor Node.js opcional para sincronização após reconexão, resolução de conflitos e backup diário criptografado. No Android, lembretes locais, múltiplos alertas push FCM, agenda, sugestões inteligentes de horário e geofences GPS. Consulte a [configuração do servidor](docs/ARCHITECTURE.md#servidor-opcional).
+- 🎙️ **Captura, Voz e Anexos:** Imagens, PDF, planilhas, gravação de notas de voz, ditado em português e assistente em linguagem natural que interpreta datas/horários e sugere subtarefas.
+- ▦ **Calendário e Colaboração:** Visões diária/semanal/mensal; listas compartilhadas por convite ou e-mail, permissões de visualização/edição, atualização em tempo real por long polling, comentários e histórico de quem fez o quê. Configuração e limites na [Arquitetura](docs/ARCHITECTURE.md).
 
 ---
 
 ## 🧭 Product Backlog
 
-O backlog organiza a evolução do Grimório em três sprints. As estimativas são Story Points; os IDs das histórias correspondem aos ranks. As histórias 1–18 possuem implementação, com critérios parciais e integrações ainda sujeitos a validação. Evidências e pendências estão na [Análise de requisitos](docs/ANALISE-REQUISITOS.md).
+O backlog organiza a evolução do Grimório em três sprints. As estimativas são Story Points; os IDs das histórias correspondem aos ranks. Todas as histórias 1–27 possuem implementação no código e cobertura por testes automatizados, com integrações externas e gestos sujeitos a validação em dispositivo físico. Evidências e detalhes estão na [Análise de requisitos](docs/ANALISE-REQUISITOS.md).
 
 | Rank | Prioridade | User Story | Estimativa | Sprint |
 | :---: | :---: | :--- | :---: | :---: |
@@ -83,7 +86,7 @@ O backlog organiza a evolução do Grimório em três sprints. As estimativas s�
 | 26 | Baixa | Como usuário, desejo apresentar minhas tarefas em formato de slides, para conduzir reuniões de planejamento. | 5 | 3 |
 | 27 | Alta | Como usuário, desejo mover cartões Kanban por arrastar e soltar, para atualizar o estado das tarefas diretamente no quadro. | 5 | 3 |
 
-**Total estimado:** 282 Story Points em 27 histórias — Sprint 1: 32 pts; Sprint 2: 170 pts; Sprint 3: 80 pts. As histórias 19–27 permanecem planejadas. O [Product Backlog detalhado](docs/PRODUCT-BACKLOG.md) contém critérios e estado de cada entrega.
+**Total estimado:** 282 Story Points em 27 histórias — Sprint 1: 32 pts; Sprint 2: 170 pts; Sprint 3: 80 pts. Todas as 27 histórias estão implementadas no repositório. O [Product Backlog detalhado](docs/PRODUCT-BACKLOG.md) contém critérios e estado de cada entrega.
 
 ---
 
@@ -175,15 +178,16 @@ adb install -r builds/grimorio-1.0.0-preview.apk
 
 ### 4. Como Usar o Aplicativo
 
-- **Criar Tarefas (Rituais):** Toque em `+ Novo ritual` na barra inferior. Defina título, categoria, prioridade e prazo usando os seletores nativos. Expanda as seções para checklist, tempo, recorrência e anexos; salvar fica sempre no rodapé.
-- **Checklists & Subtarefas:** Inclua itens e subitens no formulário, defina status e prazos próprios e expanda o checklist no card para marcá-los.
-- **Quadro Kanban:** Em Rituais, selecione `Quadro`. Use Iniciar/Concluir nos cards e `Mais` para outras transições, compartilhamento e arquivamento.
-- **Projetos e Metas:** Abra `Projetos` na navegação inferior e toque em `+ Novo projeto`. Vincule rituais para acompanhar o progresso visual; gerencie metas na área `Foco`.
+- **Criar Tarefas (Rituais):** Toque em `+ Nova tarefa` na barra inferior. Defina título, categoria, prioridade e prazo usando os seletores nativos. Expanda as seções para checklist, tempo, dependências, prioridade relativa, recorrência e anexos; salvar fica sempre no rodapé.
+- **Checklists & Subtarefas:** Inclua itens e subitens aninhados no formulário, defina status e prazos próprios e expanda o checklist no card para marcá-los.
+- **Quadro Kanban:** Em Tarefas, selecione `Quadro`. Arraste os cartões pela alça `⠿` até o cabeçalho da coluna de destino, ou use Iniciar/Concluir nos cards e `Mais` para outras transições, compartilhamento e arquivamento.
+- **Projetos, Pastas e Metas:** Abra `Projetos` na navegação inferior para acompanhar anéis de progresso por projeto e categoria, criar pastas, arrastar tarefas entre pastas ou tocar em `+ Novo projeto`. Gerencie metas estratégicas na área `Foco`.
 - **Foco Diário:** Use a aba `⌂ Hoje` para ver o resumo e as tarefas com prazo para o dia, concluídas ou não.
-- **Sugestão de Prioridades:** A ordenação sugerida considera prazo, importância, esforço, energia e contexto. Ajuste sua energia/contexto em Preferências ou altere a ordenação pela barra.
-- **Arquivo & Histórico:** Abra `Mais → Arquivo` para restaurar rituais antigos ou excluí-los em definitivo. O histórico de tempo fica em `Foco → Histórico`.
-- **Produtividade:** Abra `◷ Foco` para Pomodoro, histórico de tempo, modelos, metas, temas e nuvem. O formulário reúne recorrência, lembretes, notas e tags; Rituais oferece Matriz e o menu Mais contém desfazer/refazer.
-- **Captura e colaboração:** Use `✦ Capturar` para criar ou revisar uma tarefa por voz/texto; adicione arquivos/áudio no formulário. Abra `Agenda` para navegar pelos prazos e `Mais → Listas compartilhadas e convites` para colaborar. Configuração e limites na [Arquitetura](docs/ARCHITECTURE.md).
+- **Sugestão de Prioridades:** A ordenação sugerida considera prazo, importância, esforço, energia, contexto e prioridade relativa. Ajuste sua energia/contexto em Preferências ou altere a ordenação pela barra.
+- **Arquivo & Histórico:** Abra `Mais → Arquivo` para restaurar rituais antigos ou excluí-los em definitivo. O histórico durável e a precisão das estimativas ficam em `Foco → Histórico`.
+- **Produtividade & Foco Profundo:** Abra `◷ Foco` para Foco do Dia com Pomodoro, tarefa em tela cheia, Foco Profundo (Não Perturbe + fixação de tela), atividades paralelas, modelos em 1 toque, metas estratégicas, temas e nuvem.
+- **Relatórios, Planejamento, Importação e Apresentação:** Abra `Mais → Relatórios, planejamento, importação e apresentação` para consultar gráficos semanais/mensais e diagnóstico de atrasos, gerar cronogramas diários com a agenda e sugestões de delegação, importar CSV/texto, sincronizar com Google Tasks, apresentar slides ou exportar a lista como imagem PNG.
+- **Captura, Widget e Colaboração:** Use `✦ Capturar` (ou o widget Android na tela inicial para adição em 1 toque) para criar tarefas por voz/linguagem natural; adicione arquivos/áudio no formulário. Abra `Agenda` para navegar pelos prazos e `Mais → Listas compartilhadas e convites` para colaborar e atribuir subtarefas à equipe. Configuração e limites na [Arquitetura](docs/ARCHITECTURE.md).
 
 ---
 
@@ -213,6 +217,8 @@ As correções de dependências, incluindo a revisão temporária fixada do `nod
 
 Para conhecer a direção do produto e como a implementação atual está organizada:
 
+- 📖 [**Manual do usuário**](docs/MANUAL-USUARIO.md) — Primeiros passos, instruções de uso e solução de problemas.
 - 📋 [**Product Backlog**](docs/PRODUCT-BACKLOG.md) — Objetivos, prioridades, estado e escopo das histórias.
-- 📱 [**Análise de requisitos**](docs/ANALISE-REQUISITOS.md) — Evidências de implementação, lacunas e pendências de homologação.
-- 🏛️ [**Guia de Arquitetura**](docs/ARCHITECTURE.md) — Organização da aplicação, domínios, persistência local e validação.
+- 📱 [**Análise de requisitos**](docs/ANALISE-REQUISITOS.md) — Evidências de implementação, equivalências técnicas e validação.
+- 🏛️ [**Guia de Arquitetura**](docs/ARCHITECTURE.md) — Organização da aplicação, domínios, persistência local e servidor.
+- 🎨 [**Identidade Visual e UI Arcana**](docs/UI-ARCANA.md) — Vocabulário temático, regras de XP/insígnias e diretrizes visuais.

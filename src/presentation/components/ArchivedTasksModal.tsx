@@ -13,6 +13,9 @@ import { colors } from '../theme/colors';
 import { TaskCard } from './TaskCard';
 import { EmptyState } from './EmptyState';
 import { useColors, useThemeStyles } from '../theme/ThemeProvider';
+import { Field } from './ProductivityControls';
+import { arcaneTitleFont } from '../theme/typography';
+import { ArcaneHeading } from './ArcaneLanguage';
 
 interface ArchivedTasksModalProps {
   visible: boolean;
@@ -32,6 +35,8 @@ export function ArchivedTasksModal({
   const styles = useThemeStyles(baseStyles);
   const colors = useColors();
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const filtered = archivedTasks.filter(t => t.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const perform = async (action: () => Promise<void>) => {
     setError(null);
     try { await action(); } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível salvar a alteração.'); }
@@ -45,10 +50,10 @@ export function ArchivedTasksModal({
       <View style={styles.overlay}>
         <View style={styles.sheetContainer}>
           <View style={styles.sheetHeader}>
-            <View>
+            <View style={{ flex: 1 }}>
               <Text style={styles.sheetEyebrow}>MEMÓRIA DOS RITUAIS</Text>
               <Text style={styles.sheetTitle}>
-                Arquivo Sagrado ({archivedTasks.length})
+                Crônicas · Arquivo ({archivedTasks.length})
               </Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Fechar arquivo" onPress={onClose} style={styles.closePressable}>
@@ -62,11 +67,13 @@ export function ArchivedTasksModal({
           </Text>
 
           {error && <Text accessibilityRole="alert" style={{ color: colors.crimson }}>{error}</Text>}
+          <ArcaneHeading term="archive" />
+          {!!archivedTasks.length && <Field label="Buscar no arquivo pelo título" value={query} onChange={setQuery} />}
           <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false}>
             {archivedTasks.length === 0 ? (
               <EmptyState type="no-archived" />
-            ) : (
-              archivedTasks.map((task) => (
+            ) : !filtered.length ? <EmptyState type="filtered-empty" onAction={() => setQuery('')} /> : (
+              filtered.map((task) => (
                 <TaskCard
                   key={task.id}
                   task={task}
@@ -121,8 +128,8 @@ const baseStyles = StyleSheet.create({
   },
   sheetTitle: {
     color: colors.ink,
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 24,
+    fontFamily: arcaneTitleFont,
   },
   sheetSubtitle: {
     color: colors.muted,

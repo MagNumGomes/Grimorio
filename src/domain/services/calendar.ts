@@ -22,5 +22,6 @@ export function shiftCalendar(selected: string, mode: CalendarMode, direction: n
   return formatToDateString(date);
 }
 export function calendarTasks(tasks: Task[], day: string): Task[] {
-  return tasks.filter(t => !t.archived && t.dueDate === day).sort((a, b) => (a.dueTime ?? '23:59').localeCompare(b.dueTime ?? '23:59') || a.title.localeCompare(b.title));
+  const plannedDay = (t: Task) => t.scheduledStart ? formatToDateString(new Date(t.scheduledStart)) : undefined;
+  return tasks.filter(t => !t.archived && (t.dueDate === day || plannedDay(t) === day)).sort((a, b) => (a.scheduledStart ?? a.dueTime ?? '23:59').localeCompare(b.scheduledStart ?? b.dueTime ?? '23:59') || a.title.localeCompare(b.title));
 }

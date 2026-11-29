@@ -17,7 +17,7 @@ export function ThemeProvider({ preferences, children }: { preferences: Preferen
     const colors = { ...base };
     if (preferences.theme === 'forest') Object.assign(colors, { plum: '#294c3f', plumDark: '#18392d', plumLight: '#486d5c', gold: '#8e803b' });
     if (preferences.theme === 'ocean') Object.assign(colors, { plum: '#244c69', plumDark: '#19364d', plumLight: '#42708e', gold: '#a87537' });
-    if (night) Object.assign(colors, { ink: '#f0e9dc', muted: '#b9b0a4', paper: '#19171d', cardPaper: '#25212b', line: '#433b49', goldDark: '#dbb16b', sageDark: '#b3d0ae', sageLight: '#344337', crimsonLight: '#4b292c', crimson: '#f79598' });
+    if (night) Object.assign(colors, { ink: '#f4ecdf', muted: '#c0b1cc', paper: '#17121f', cardPaper: '#251c31', line: '#493952', lineHighlight: '#826841', goldDark: '#e3bd79', goldBg: '#3a2d26', sageDark: '#b3d0ae', sageLight: '#344337', crimsonLight: '#4b292c', crimson: '#f79598' });
     return { colors, compact: preferences.density === 'compact', night };
   }, [preferences.theme, preferences.density, night]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

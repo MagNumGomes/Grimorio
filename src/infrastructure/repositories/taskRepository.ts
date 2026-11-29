@@ -7,6 +7,7 @@ import { normalizeExtras, snapshot } from '../../domain/services/stateValidation
 import { nextOccurrence } from '../../domain/services/recurrence';
 import { sessionMinutes, generateGoalBreakdownPlan } from '../../domain/services/productivity';
 import { collections, mergeSnapshots } from '../../domain/services/synchronization';
+import { assertCanStart, assertDependencyGraph } from '../../domain/services/dependencies';
 
 // One document makes project deletion + task unlinking a single storage write.
 const STORAGE_KEY = '@grimorio_state_v2';
@@ -72,6 +73,7 @@ export function parseState(raw: unknown, legacy = false): State {
     if (task.goalId && !state.goals.some(g => g.id === task.goalId)) throw new Error('Meta inexistente.');
   }
   assertIds(state.tasks);
+  assertDependencyGraph(state.tasks);
   return state;
 }
 
@@ -145,6 +147,7 @@ export class TaskRepository {
       return {
         id: previous?.id ?? input.id ?? id('subtask'),
         title: input.title.trim(),
+        assigneeId: input.assigneeId ?? previous?.assigneeId,
         completed,
         status,
         ...(dueDate ? { dueDate } : {}),
@@ -159,15 +162,31 @@ export class TaskRepository {
       const status = dto.status ?? 'todo';
       const task: Task = { ...dto, id: id('task'), title: dto.title.trim(), description: dto.description?.trim() ?? '', dueDate: dto.dueDate?.trim() || undefined, dueTime: dto.dueTime?.trim() || undefined, status, archived: false, createdAt: now(), updatedAt: now(), completedAt: status === 'done' ? now() : undefined, subtasks: this.subtasks(dto.subtasks ?? []) };
       if (task.recurrence) { task.seriesId = task.id; task.occurrenceDate = task.dueDate; }
+      if (task.externalTask) task.externalTask = { ...task.externalTask, syncedAt: task.updatedAt };
       state.tasks.unshift(task);
+      if (task.status !== 'todo' || task.subtasks.some(s => s.completed || s.status === 'in_progress')) assertCanStart(task, state.tasks);
       this.recordCompletion(state, task);
       return task;
+    });
+  }
+  importTasks(inputs: CreateTaskDTO[]): Promise<Task[]> {
+    return this.mutate(state => {
+      if (!inputs.length || inputs.length > 500) throw new Error('Importe entre 1 e 500 tarefas.');
+      const created = inputs.map(dto => {
+        assertValid(validateCreateTaskInput(dto));
+        const status = dto.status ?? 'todo';
+        const task: Task = { ...dto, id: id('task'), title: dto.title.trim(), description: dto.description ?? '', status, archived: false, createdAt: now(), updatedAt: now(), completedAt: status === 'done' ? now() : undefined, subtasks: this.subtasks(dto.subtasks ?? []) };
+        if (status !== 'todo' || task.subtasks.some(s => s.completed || s.status === 'in_progress')) assertCanStart(task, state.tasks);
+        this.recordCompletion(state, task); return task;
+      });
+      state.tasks.unshift(...created); return created;
     });
   }
   private update(state: State, taskId: string, dto: UpdateTaskDTO): Task {
     assertValid(validateUpdateTaskInput(dto));
     const task = this.task(state, taskId);
     const previousStatus = task.status;
+    const startsSubtask = dto.subtasks?.some(s => (s.completed || s.status === 'done' || s.status === 'in_progress') && !task.subtasks.some(previous => previous.id === s.id && (previous.completed || previous.status === 'in_progress')));
     if (dto.status && dto.status !== previousStatus && dto.status !== 'in_progress') this.stopTaskSessions(state, taskId);
     for (const key of ['title', 'description', 'dueDate', 'dueTime'] as const) {
       if (dto[key] !== undefined) {
@@ -183,6 +202,10 @@ export class TaskRepository {
     if (dto.archived !== undefined) task.archived = dto.archived;
     if (dto.projectId !== undefined) task.projectId = dto.projectId ?? undefined;
     if (dto.subtasks !== undefined) task.subtasks = this.subtasks(dto.subtasks, task.subtasks);
+    for (const key of ['predecessorIds', 'earliestDate', 'relativePriority', 'delayReason', 'externalTask', 'scheduledStart', 'scheduledEnd'] as const) {
+      if (dto[key] !== undefined) Object.assign(task, { [key]: clone(dto[key]) });
+    }
+    if (startsSubtask || (task.status !== 'todo' && (task.status !== previousStatus || dto.predecessorIds !== undefined || dto.subtasks !== undefined))) assertCanStart(task, state.tasks);
     for (const key of ['attachments', 'notes', 'comments', 'commentEntries', 'tags', 'energy', 'context', 'important', 'urgent', 'folder', 'projectIds', 'recurrence', 'reminderMinutes', 'locationReminder', 'actualMinutes', 'difficulty', 'goalId'] as const) {
       if (dto[key] !== undefined) Object.assign(task, { [key]: clone(dto[key]) });
     }
@@ -195,6 +218,7 @@ export class TaskRepository {
       if (task.status === 'done' && previousStatus !== 'done') this.advanceRecurrence(state, task);
     }
     task.updatedAt = now();
+    if (dto.externalTask && task.externalTask) task.externalTask.syncedAt = task.updatedAt;
     this.recordCompletion(state, task);
     return task;
   }
@@ -203,7 +227,24 @@ export class TaskRepository {
     const record = { id: `${task.id}:${task.completedAt}`, taskId: task.id, task: clone(task), updatedAt: task.updatedAt };
     state.completionHistory = [...(state.completionHistory ?? []).filter(r => r.id !== record.id), record];
   }
-  updateTask(taskId: string, dto: UpdateTaskDTO): Promise<Task> { return this.mutate(state => this.update(state, taskId, dto)); }
+  updateTask(taskId: string, dto: UpdateTaskDTO, expectedUpdatedAt?: string): Promise<Task> { return this.mutate(state => {
+    if (expectedUpdatedAt && this.task(state, taskId).updatedAt !== expectedUpdatedAt) throw new Error('A tarefa mudou durante a sincronização. Revise e tente novamente.');
+    return this.update(state, taskId, dto);
+  }); }
+  saveSchedule(slots: { taskId: string; start: number; end: number }[], expectedRevisions?: Record<string, string>): Promise<void> {
+    return this.mutate(state => {
+      if (expectedRevisions && (state.tasks.length !== Object.keys(expectedRevisions).length || state.tasks.some(t => expectedRevisions[t.id] !== t.updatedAt))) throw new Error('As tarefas mudaram. Gere o cronograma novamente.');
+      const ordered = slots.slice().sort((a, b) => a.start - b.start);
+      if (new Set(slots.map(s => s.taskId)).size !== slots.length || ordered.some((s, i) => i > 0 && s.start < ordered[i - 1].end)) throw new Error('Cronograma contém sobreposição ou tarefas duplicadas.');
+      for (const slot of slots) {
+        const task = this.task(state, slot.taskId);
+        if (task.archived || task.status === 'done' || !Number.isFinite(slot.start) || !Number.isFinite(slot.end) || slot.end <= slot.start) throw new Error('Cronograma desatualizado ou inválido. Gere novamente.');
+        if (slot.end - slot.start !== task.estimatedMinutes * 60000) throw new Error('Duração planejada diferente da estimativa. Gere novamente.');
+        for (const predecessorId of task.predecessorIds ?? []) if (this.task(state, predecessorId).status !== 'done' && !slots.some(s => s.taskId === predecessorId && s.end <= slot.start)) throw new Error('Cronograma não respeita a ordem das predecessoras.');
+        this.update(state, task.id, { scheduledStart: new Date(slot.start).toISOString(), scheduledEnd: new Date(slot.end).toISOString() });
+      }
+    });
+  }
   toggleTaskStatus(taskId: string): Promise<Task> { return this.mutate(state => this.update(state, taskId, { status: this.task(state, taskId).status === 'done' ? 'todo' : 'done' })); }
   addSubtask(taskId: string, title: string, options?: { dueDate?: string; parentId?: string; status?: TaskStatus }): Promise<Task> {
     return this.mutate(state => {
@@ -415,7 +456,7 @@ export class TaskRepository {
   }
   private startInState(state: State, dto: Pick<TimeSession, 'taskId' | 'label' | 'kind' | 'plannedMinutes'>) {
     if (state.sessions.some(s => !s.endedAt && (s.kind === 'background') === (dto.kind === 'background'))) throw new Error('Encerre o cronômetro ativo antes de iniciar outro.');
-    if (dto.taskId) this.task(state, dto.taskId);
+    if (dto.taskId && dto.kind !== 'break') assertCanStart(this.task(state, dto.taskId), state.tasks);
     const session: TimeSession = { ...dto, id: id('session'), startedAt: now(), updatedAt: now() };
     state.sessions.push(session); return session;
   }

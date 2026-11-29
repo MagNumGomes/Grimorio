@@ -1,5 +1,6 @@
 import { View, Text, TextInput, Pressable } from 'react-native';
 import { useColors } from '../theme/ThemeProvider';
+import Svg, { Circle } from 'react-native-svg';
 
 export function Field({ label, value, onChange, multiline = false, secure = false, numeric = false }: { label: string; value: string; onChange: (value: string) => void; multiline?: boolean; secure?: boolean; numeric?: boolean }) {
   const c = useColors();
@@ -26,19 +27,22 @@ export function ProgressRing({
   label,
   subtitle,
   color,
+  symbol,
   size = 68,
 }: {
   percent: number;
   label: string;
   subtitle?: string;
   color?: string;
+  symbol?: string;
   size?: number;
 }) {
   const c = useColors();
   const clamped = Math.max(0, Math.min(100, Math.round(percent)));
   const activeColor = color ?? c.gold;
   const stroke = Math.max(6, Math.round(size * 0.11));
-  const innerSize = size - stroke * 2;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
   return (
     <View
       accessibilityRole="progressbar"
@@ -46,36 +50,15 @@ export function ProgressRing({
       accessibilityValue={{ min: 0, max: 100, now: clamped }}
       style={{ alignItems: 'center', width: Math.max(size + 24, 92), marginVertical: 4 }}
     >
-      <View
-        style={{
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          borderWidth: stroke,
-          borderColor: c.line,
-          borderTopColor: clamped >= 15 ? activeColor : c.line,
-          borderRightColor: clamped >= 40 ? activeColor : c.line,
-          borderBottomColor: clamped >= 65 ? activeColor : c.line,
-          borderLeftColor: clamped >= 90 ? activeColor : c.line,
-          justifyContent: 'center',
-          alignItems: 'center',
-          backgroundColor: c.cardPaper,
-        }}
-      >
-        <View
-          style={{
-            width: innerSize,
-            height: innerSize,
-            borderRadius: innerSize / 2,
-            justifyContent: 'center',
-            alignItems: 'center',
-          }}
-        >
-          <Text style={{ color: c.ink, fontSize: 13, fontWeight: '800' }}>{clamped}%</Text>
-        </View>
+      <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+        <Svg width={size} height={size} accessible={false} style={{ position: 'absolute' }}>
+          <Circle cx={size / 2} cy={size / 2} r={radius} fill={c.cardPaper} stroke={c.line} strokeWidth={stroke} />
+          <Circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={activeColor} strokeWidth={stroke} strokeDasharray={`${circumference} ${circumference}`} strokeDashoffset={circumference * (1 - clamped / 100)} rotation={-90} origin={`${size / 2},${size / 2}`} />
+        </Svg>
+        <Text style={{ color: c.ink, fontSize: symbol ? 24 : 13, fontWeight: '800' }}>{symbol ?? `${clamped}%`}</Text>
       </View>
-      <Text numberOfLines={1} style={{ color: c.ink, fontSize: 12, fontWeight: '700', marginTop: 4, textAlign: 'center' }}>
-        {label}
+      <Text numberOfLines={2} style={{ color: c.ink, fontSize: 12, fontWeight: '700', marginTop: 4, textAlign: 'center' }}>
+        {label}{symbol ? ` · ${clamped}%` : ''}
       </Text>
       {!!subtitle && (
         <Text numberOfLines={1} style={{ color: c.muted, fontSize: 11, textAlign: 'center' }}>

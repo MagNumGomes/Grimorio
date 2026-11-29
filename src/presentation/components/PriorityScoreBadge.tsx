@@ -57,7 +57,7 @@ export function PriorityScoreBadge({ prioritizedTask, rank }: PriorityScoreBadge
               <Text style={styles.scoreOutOf}>/ 100 pontos</Text>
             </View>
 
-            <Text style={styles.factorsHeading}>Fatores determinísticos calculados:</Text>
+            <Text style={styles.factorsHeading}>Por que esta tarefa aparece primeiro?</Text>
 
             <View style={styles.factorsList}>
               {factors.map((factor) => (
@@ -75,12 +75,13 @@ export function PriorityScoreBadge({ prioritizedTask, rank }: PriorityScoreBadge
 
             <View style={styles.disclaimerBox}>
               <Text style={styles.disclaimerText}>
-                ◈ Esta pontuação considera prazo, importância, esforço, energia e contexto quando disponíveis.
-                A priorização é um auxílio determinístico; a decisão do que realizar cabe a você.
+                Estes pontos ajudam a ordenar tarefas; não são XP e não aumentam seu nível.
+                O cálculo considera prazo, importância, esforço, energia e contexto. Uma prioridade relativa definida por você pode alterar a ordem final.
               </Text>
             </View>
 
             <Pressable
+              accessibilityRole="button"
               style={styles.closeButton}
               onPress={() => setModalVisible(false)}
             >
@@ -257,7 +258,7 @@ const baseStyles = StyleSheet.create({
     marginTop: 3,
   },
   disclaimerBox: {
-    backgroundColor: '#faf6ee',
+    backgroundColor: colors.cardPaper,
     borderLeftWidth: 3,
     borderLeftColor: colors.gold,
     padding: 10,

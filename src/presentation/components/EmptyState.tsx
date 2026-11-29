@@ -19,7 +19,7 @@ export function EmptyState({ type, onAction }: EmptyStateProps) {
       glyph = '✧';
       title = 'O grimório está em branco';
       message = 'Inscreva seu primeiro ritual para iniciar o dia com propósito e foco.';
-      actionLabel = '+ Inscrever Primeiro Ritual';
+      actionLabel = '+ Criar primeira tarefa';
       break;
     case 'filtered-empty':
       glyph = '⌕';
@@ -66,7 +66,7 @@ const baseStyles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 44,
     paddingHorizontal: 20,
-    backgroundColor: 'rgba(255, 250, 241, 0.6)',
+      backgroundColor: colors.cardPaper,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.line,
@@ -78,7 +78,7 @@ const baseStyles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: '#ebd9b9',
+    backgroundColor: colors.goldBg,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 12,
@@ -102,6 +102,8 @@ const baseStyles = StyleSheet.create({
     maxWidth: 280,
   },
   actionButton: {
+    minHeight: 48,
+    justifyContent: 'center',
     marginTop: 16,
     backgroundColor: colors.plum,
     paddingHorizontal: 16,

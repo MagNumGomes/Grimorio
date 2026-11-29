@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "1010796368655",
+    "project_id": "grimorio-dev",
+    "storage_bucket": "grimorio-dev.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1010796368655:android:934d236a755cb67d3da47a",
+        "android_client_info": {
+          "package_name": "com.grimoriofrontend"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCNYPocyGK_V-QnxuSvbSJPGKVW155NxVY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1010796368655:android:934d236a755cb67d3da47a",
+        "android_client_info": {
+          "package_name": "com.grimorio.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCNYPocyGK_V-QnxuSvbSJPGKVW155NxVY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

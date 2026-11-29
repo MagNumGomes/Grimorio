@@ -1,41 +1,34 @@
-## Análise de requisitos — Grimório
+# Análise de requisitos — Grimório
 
 Os caminhos de serviços são relativos a `src/domain/services`; o repositório está em `src/infrastructure/repositories/taskRepository.ts`.
 
-| Grupo / requisitos | Evidência atual | Limite ou pendência |
+## Requisitos R01–R62 e evidências de implementação
+
+| Grupo / requisitos | Evidência atual | Observações e validação |
 | --- | --- | --- |
-| Tarefas e subtarefas — R01, R02, R23 | Modelo com `parentId`, status e prazo; formulário hierárquico; operações de checklist atualizam o status principal. | Validar os fluxos de hierarquia no aparelho. |
-| Recorrência — R03, R12, R47 | `recurrence.ts`: âncora de prazo, exceções e geração idempotente. | Testes cobrem fim de mês e ano bissexto. |
-| Priorização — R04, R18 | `prioritization.ts` e `productivity.ts`: pontuação, energia e histórico. | Heurísticas determinísticas; não há evidência de aprendizagem automática. |
-| Organização — R11, R20, R21, R27, R39, R42, R56 | Projetos múltiplos, arquivo, modelos hierárquicos, tags, matriz, pastas e anéis em `HomeScreen`. Arraste entre pastas usa `PanResponder`. | Validar gesto no Android; relatórios completos continuam planejados. |
-| Busca e comentários — R48, R55, R58 | `taskFiltering.ts`: índice em memória, comentários e inclusão opcional de arquivadas; filtros usam `DateTimeField`. | Busca pessoal não unifica a coleção de comentários das listas remotas. |
-| Histórico e tempo — R09, R34, R38, R44, R45, R51 | `completionHistory` preserva conclusões; histórico pesquisável; sessões persistentes; sugestão de esforço por tempo real/dificuldade. | Sugestões são revisáveis; a linha do tempo usa barras simples. |
-| Foco — R10, R33, R52, R59 | `ProductivityModal`: ativação com Pomodoro, tarefa única, pausas; `deepFocus.ts` e `plugins/native` integram Não Perturbe e fixação de tela. | Exige APK recompilado, permissões e homologação de ativação/restauração no Android. |
-| Preferências e metas — R16, R26, R40, R41, R54, R57 | Temas, modo noturno, XP, meta diária, undo/redo e `generateGoalBreakdownPlan`/`breakdownGoal`. | Plano distribui ações genéricas editáveis; não interpreta semanticamente o objetivo. |
-| Captura — R05, R13, R22, R36 | `CaptureModal`: criação direta ou revisão de proposta local; seletor nativo, anexos e gravação em `AttachmentFields`. | Testar microfone, seletor e transcrição reais; fala offline depende do dispositivo/modelo. |
-| Calendário e colaboração — R08, R25, R31 | `TaskCalendar`, `sharingService`, `useSharedList` e `server/collaboration.mjs`. | Calendário mostra ocorrências criadas. Compartilhamento publica cópias; validar dois participantes e SMTP real. |
-| Sincronização e backup — R19, R46 | Repositório offline, `syncService`, criptografia e servidor com revisões/backups. | Validar implantação, reconexão e restauração entre aparelhos. App encerrado não sincroniza continuamente. |
-| Alertas e agenda — R07, R29, R49, R62 | `reminders.ts`: alertas locais/push, geofences e horários sem sobreposição. | Validar FCM, GPS, agenda e restrições de bateria/segundo plano. |
+| Tarefas e subtarefas — R01, R02, R23 | Modelo com `parentId`, status e prazo; formulário hierárquico; operações de checklist atualizam o status principal; notas enriquecidas com Markdown básico. | Coberto por testes em `tests/domain/subtasks.test.ts` e `taskValidation.test.ts`. |
+| Recorrência — R03, R12, R47 | `recurrence.ts`: periodicidade diária, semanal, mensal, anual ou personalizada (a cada X dias), âncora no último prazo, exceções e salto/reagendamento idempotente. | Testes cobrem fim de mês, ano bissexto, salto e reagendamento. |
+| Priorização e energia — R04, R18, R53 | `prioritization.ts` e `productivity.ts`: algoritmo de pontuação (urgência, importância, esforço, contexto e energia inferida por horário e histórico), além de comparação direta par a par (`rankAboveTask`/`rankBelowTask`, *"Mais importante que…"*). | Testado em `tests/domain/prioritization.test.ts` e `sprint3.test.ts`. |
+| Organização e progresso — R11, R20, R21, R27, R39, R42, R56 | Projetos múltiplos, arquivo de tarefas e projetos, modelos hierárquicos em 1 toque, tags coloridas, matriz de Eisenhower, pastas com arraste (`PanResponder`) e anéis SVG de progresso em tempo real (`ProgressRing`) em `HomeScreen`. | Testado em `tests/domain/projects.test.ts` e `sprint2.test.ts`. |
+| Quadro Kanban — R06 | `KanbanBoard.tsx`: colunas por status (*A fazer*, *Em andamento*, *Concluído*) com arraste pela alça `⠿` (`PanResponder`) e botões acessíveis. | Testado em `tests/domain/kanban.test.ts`. |
+| Busca e comentários — R48, R55, R58 | `taskFiltering.ts`: índice full-text local em memória (título, descrição, notas e comentários), histórico cronológico de comentários e filtros de data de criação/vencimento com `DateTimeField`. | Testado em `tests/domain/taskFiltering.test.ts` e `sprint2Acceptance.test.ts`. |
+| Histórico, tempo e estimativas — R09, R34, R38, R44, R45, R51 | `completionHistory` preserva conclusões; histórico pesquisável e filtrável; cronômetros manuais, automáticos e de atividade paralela (fundo); linha do tempo em barras horizontais; precisão (%) e refinamento de estimativas futuras pelo feedback de conclusão. | Testado em `tests/domain/productivity.test.ts` e `sprint2Acceptance.test.ts`. |
+| Foco e pausas — R10, R33, R52, R59 | `ProductivityModal`: Foco do Dia com Pomodoro integrado, tarefa única em tela cheia, sugestão e registro de pausas (50/10 min); `deepFocus.ts` e `plugins/native/DeepFocusModule.kt` integram Não Perturbe e fixação de tela Android. | Módulo nativo empacotado no APK de release. |
+| Preferências, metas e undo/redo — R16, R26, R40, R41, R54, R57 | Temas, layouts, densidade, modo noturno manual ou por horário, gamificação (XP, níveis, insígnias), meta diária, pilha de undo/redo persistida e `generateGoalBreakdownPlan`/`breakdownGoal` (desdobramento anual/semestral → trimestral, mensal e diário). | Testado em `tests/domain/productivity.test.ts` e `sprint2.test.ts`. |
+| Captura, voz, anexos e widget — R05, R13, R17, R22, R36 | `CaptureModal` e `naturalLanguageCapture.ts`: assistente em linguagem natural com data e sugestão de subtarefas, ditado por voz (`expo-speech-recognition`), anexos de documentos/imagens e gravação de áudio (`AttachmentFields`), além do widget Android (`CaptureWidgetProvider.kt`) para adição rápida em 1 toque (`grimorio://capture?quick=1`). | Testado em `tests/domain/captureCalendar.test.ts` e `attachments.test.ts`. |
+| Dependências e equipe — R14, R24 | `dependencies.ts`, repositório e `server/collaboration.mjs`: grafo de predecessoras com bloqueio contra ciclos e início prematuro; atribuição de subtarefas a membros com notificações persistentes, avisos locais e push FCM em segundo plano (`/shares/:id/push`). | Testado em `tests/domain/sprint3.test.ts`, `tests/infrastructure/sprint3.test.ts` e `tests/server/collaboration.test.mjs`. |
+| Relatórios e análise de atrasos — R15, R30 | `reports.ts` e `InsightsModal.tsx`: gráficos semanais/mensais em `react-native-svg`, tempo médio, distribuição por categoria, pontualidade, motivos declarados e diagnóstico automático de padrões de atraso (muitas subtarefas, prioridade baixa, esforço extenso/subestimado, dependências) com sugestões de melhoria. | Testado em `tests/domain/sprint3.test.ts`. |
+| Planejamento diário, carga e delegação — R28, R35, R43, R61, R62 | `scheduling.ts` e `planningCalendar.ts`: cronograma diário considerando durações, predecessoras, prazos flexíveis (`earliestDate`–`dueDate`) e eventos do calendário nativo (`expo-calendar`); previsão de carga/excesso e sugestão de delegação com inferência automática de contatos do histórico (`inferContactsFromHistory`). | Testado em `tests/domain/sprint3.test.ts`. |
+| Importação e Google Tasks — R32, R37 | `taskImport.ts`: importação em lote atômica de CSV/texto com revisão e undo. `googleTasks.ts` e `useTasks.ts`: sincronização bidirecional manual e automática com a API Google Tasks (ETag e preservação de conflitos). | Testado em `tests/domain/sprint3.test.ts` e `tests/infrastructure/googleTasks.test.ts`. |
+| Calendário e colaboração — R08, R25, R31 | `TaskCalendar.tsx`, `sharingService.ts`, `useSharedList.ts` e `server/collaboration.mjs`: calendário diário/semanal/mensal; listas compartilhadas por código/link ou e-mail SMTP, permissões de leitura/edição, atualização por long polling e histórico de autoria. | Testado em `tests/server/collaboration.test.mjs`. |
+| Sincronização e backup — R19, R46 | Repositório offline-first, `syncService.ts` (reconexão automática via NetInfo), criptografia cliente AES-GCM/PBKDF2 e servidor Node.js com revisões otimistas, merge de conflitos e backup diário criptografado. | Testado em `tests/infrastructure/sprint2.test.ts` e `tests/server/syncServer.test.mjs`. |
+| Alertas, localização e agenda — R07, R29, R49, R62 | `reminders.ts`: múltiplos alertas locais e push FCM por tarefa, geofences GPS em segundo plano (`expo-location` + `expo-task-manager`) e sugestões inteligentes de horário sem conflito com a agenda. | Testado em `tests/domain/productivity.test.ts` e `tests/server/push.test.mjs`. |
+| Compartilhamento em imagem e slides — R50, R60 | `InsightsModal.tsx`: apresentação navegável em formato de slides e geração/compartilhamento de cartão PNG paginado com `react-native-view-shot` e `expo-sharing`. | Disponível em `Mais → Relatórios, planejamento, importação e apresentação`. |
 
-## Entregas ainda pendentes
+## Tecnologias e equivalências adotadas
 
-| Requisitos | Falta implementar |
-| --- | --- |
-| R06 | Arraste entre colunas Kanban; movimentação por botões já existe. |
-| R14, R24 | Dependências bloqueantes e atribuição de subtarefas com notificações individuais. |
-| R15, R30 | Relatórios semanais/mensais e análise de causas de atraso. |
-| R17 | Widget Android. |
-| R28, R61 | Cronograma diário e janelas de prazo flexível. |
-| R32, R37 | Integração com plataforma externa de tarefas e importação de CSV/texto. |
-| R35, R43, R53 | Previsão de carga, delegação sugerida e prioridades relativas. |
-| R50, R60 | Imagem compartilhável de lista e apresentação em slides. |
-
-A tabela de histórias do backlog relaciona todos os R01–R62 às US atuais. A numeração histórica de US foi substituída pela correspondência US = rank.
-
-## Tecnologias e equivalências
-
-- React Native, Node.js e entrega Android estão alinhados. Web é preview de desenvolvimento.
-- `date-fns`, `redux-persist`, Firebase Storage e serviços de transcrição são exemplos/alternativas no texto original. O código usa datas nativas, AsyncStorage, servidor próprio e reconhecimento do dispositivo.
-- O seletor Android usa `@react-native-documents/picker`, sucessor de `react-native-document-picker`; web usa Expo. Registrar essa equivalência no aceite.
-- Os requisitos citam `react-native-draggable-flatlist`, `react-native-svg`, `react-native-fs` e `react-native-view-shot`. As entregas correspondentes precisam verificar essas exigências; os anéis atuais e o arraste entre pastas usam componentes React Native.
-- Push utiliza Expo Push Service com FCM no Android. A entrega real requer credenciais e teste.
+- **Plataforma:** React Native 0.86 / Expo SDK 57, TypeScript e backend Node.js, com compilação nativa Android (`.apk`). A versão Web funciona como preview auxiliar de desenvolvimento.
+- **Datas, Persistência, Nuvem e Fala:** `date-fns`, `redux-persist`, Firebase Storage e Google Speech-to-Text são atendidos respectivamente por manipulação nativa de datas (`dateUtils.ts`/`recurrence.ts`), `AsyncStorage` com fila transacional serializada (`@grimorio_state_v2`), backend próprio com backups diários criptografados em AES-GCM e serviço nativo de reconhecimento de fala do dispositivo (`expo-speech-recognition`).
+- **Arquivos e Documentos:** O seletor Android utiliza `@react-native-documents/picker` (sucessor oficial de `react-native-document-picker`) e `expo-document-picker` / `expo-file-system` (em equivalência a `react-native-fs`).
+- **Gráficos, Imagens e Gestos:** Os relatórios utilizam `react-native-svg`; a exportação de cartões em imagem utiliza `react-native-view-shot` e `expo-sharing`. O arraste entre colunas do Kanban e entre pastas utiliza a API nativa `PanResponder` do React Native em equivalência a `react-native-draggable-flatlist`.
+- **Notificações Push:** Utiliza Expo Push Service integrado ao Firebase Cloud Messaging (FCM) no Android (`google-services.json`).

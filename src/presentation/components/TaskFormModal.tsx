@@ -41,6 +41,7 @@ import {
   formatToDateString,
 } from '../../shared/utils/dateUtils';
 import { colors } from '../theme/colors';
+import { arcaneTitleFont } from '../theme/typography';
 
 interface TaskFormModalProps {
   initialValues?: CreateTaskDTO;
@@ -98,7 +99,7 @@ export function TaskFormModal({
 
   useEffect(() => {
     setAttachments(taskToEdit?.attachments ?? initialValues?.attachments ?? []);
-    setDetails(taskToEdit ? { notes: taskToEdit.notes, comments: taskToEdit.comments, commentEntries: taskToEdit.commentEntries, tags: taskToEdit.tags, energy: taskToEdit.energy, context: taskToEdit.context, important: taskToEdit.important, urgent: taskToEdit.urgent, folder: taskToEdit.folder, projectIds: taskToEdit.projectIds, recurrence: taskToEdit.recurrence, reminderMinutes: taskToEdit.reminderMinutes, locationReminder: taskToEdit.locationReminder, actualMinutes: taskToEdit.actualMinutes, difficulty: taskToEdit.difficulty, goalId: taskToEdit.goalId } : {});
+    setDetails(taskToEdit ? { predecessorIds: taskToEdit.predecessorIds, earliestDate: taskToEdit.earliestDate, relativePriority: taskToEdit.relativePriority, delayReason: taskToEdit.delayReason, notes: taskToEdit.notes, comments: taskToEdit.comments, commentEntries: taskToEdit.commentEntries, tags: taskToEdit.tags, energy: taskToEdit.energy, context: taskToEdit.context, important: taskToEdit.important, urgent: taskToEdit.urgent, folder: taskToEdit.folder, projectIds: taskToEdit.projectIds, recurrence: taskToEdit.recurrence, reminderMinutes: taskToEdit.reminderMinutes, locationReminder: taskToEdit.locationReminder, actualMinutes: taskToEdit.actualMinutes, difficulty: taskToEdit.difficulty, goalId: taskToEdit.goalId } : {});
     setProjectId(taskToEdit?.projectId ?? initialProjectId ?? null);
     setSubtasks(
       taskToEdit?.subtasks.map(s => ({ ...s, id: s.id ?? makeSubId() })) ??
@@ -270,12 +271,12 @@ export function TaskFormModal({
         <View style={styles.overlay}>
           <View style={styles.sheetContainer}>
             <View style={styles.sheetHeader}>
-              <View>
+              <View style={{ flex: 1 }}>
                 <Text style={styles.sheetEyebrow}>
                   {isEditing ? 'SEU GRIMÓRIO' : 'UM NOVO PASSO'}
                 </Text>
                 <Text style={styles.sheetTitle}>
-                  {isEditing ? 'Editar ritual' : 'Novo ritual'}
+                  {isEditing ? 'Editar tarefa · Ritual' : 'Nova tarefa · Ritual'}
                 </Text>
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel="Fechar formulário" disabled={submitting} onPress={onClose} style={styles.closePressable}>
@@ -285,7 +286,7 @@ export function TaskFormModal({
 
             {generalError ? (
               <View style={styles.errorBanner}>
-                <Text style={styles.errorBannerText}>{generalError}</Text>
+                <Text accessibilityRole="alert" style={styles.errorBannerText}>{generalError}</Text>
               </View>
             ) : null}
 
@@ -326,6 +327,7 @@ export function TaskFormModal({
                 <Text style={styles.label}>Descrição ou Anotações (opcional)</Text>
                 <TextInput
                   style={[styles.input, styles.inputMultiline]}
+                  accessibilityLabel="Descrição do ritual"
                   value={description}
                   onChangeText={setDescription}
                   placeholder="Detalhes adicionais, requisitos ou materiais necessários..."
@@ -487,7 +489,7 @@ export function TaskFormModal({
                 </View>
               </View>
 
-              <FormSection title="Projeto, subtarefas aninhadas e checklist" description={`${subtasks.length} passos · com status, prazos e hierarquia`} initiallyOpen={!!initialValues?.subtasks?.length}>
+              <FormSection title="Projeto e passos" description={`${subtasks.length} subtarefas · status e prazos próprios`} initiallyOpen={!!initialValues?.subtasks?.length}>
               <View style={styles.fieldGroup}>
                 <Text style={styles.label}>Projeto</Text>
                 <View style={styles.effortRow}>
@@ -543,6 +545,7 @@ export function TaskFormModal({
                         <View style={{ flex: 1 }}>
                           <DateTimeField
                             label={`Prazo de ${subtask.title}`}
+                            allowClear
                             value={subtask.dueDate ?? ''}
                             onChange={val => setSubtasks(items => items.map((s, i) => (i === index ? { ...s, dueDate: val || undefined } : s)))}
                           />
@@ -557,7 +560,7 @@ export function TaskFormModal({
                 <TextInput accessibilityLabel="Nova subtarefa" placeholder="Nova subtarefa" placeholderTextColor={colors.muted} value={subtaskTitle} maxLength={120} style={styles.input} onChangeText={setSubtaskTitle} />
                 <View style={{ marginTop: 8 }}>
                   <Text style={styles.subLabel}>Prazo da nova subtarefa (opcional)</Text>
-                  <DateTimeField label="Prazo da subtarefa" value={subtaskDueDate} onChange={setSubtaskDueDate} />
+                  <DateTimeField label="Prazo da subtarefa" value={subtaskDueDate} onChange={setSubtaskDueDate} allowClear />
                 </View>
                 {subtasks.length > 0 && (
                   <View style={{ marginTop: 8 }}>
@@ -741,8 +744,8 @@ const baseStyles = StyleSheet.create({
   },
   sheetTitle: {
     color: colors.ink,
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 24,
+    fontFamily: arcaneTitleFont,
   },
   closePressable: {
     width: 48,

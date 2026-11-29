@@ -9,7 +9,7 @@ const fail = (status, message) => { throw Object.assign(new Error(message), { st
 const text = (value, max, required = false) => typeof value === 'string' && value.length <= max && (!required || value.trim().length > 0);
 const priorities = ['Alta', 'Média', 'Baixa'];
 const categories = ['Estudos', 'Trabalho', 'Pessoal', 'Organização', 'Bem-estar', 'Grimório', 'Outros'];
-const editable = ['title', 'description', 'notes', 'dueDate', 'dueTime', 'priority', 'category', 'estimatedMinutes', 'status', 'subtasks', 'attachments'];
+const editable = ['title', 'description', 'notes', 'dueDate', 'dueTime', 'priority', 'category', 'estimatedMinutes', 'status', 'subtasks', 'attachments', 'predecessorIds'];
 const attachmentTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'application/pdf', 'text/csv', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.oasis.opendocument.spreadsheet', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/webm', 'audio/ogg', 'audio/aac']);
 function validDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -26,16 +26,18 @@ export function sharedTask(input, previous) {
   if ((task.dueDate !== undefined && (typeof task.dueDate !== 'string' || (task.dueDate && !validDate(task.dueDate)))) || (task.dueTime !== undefined && (typeof task.dueTime !== 'string' || (task.dueTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(task.dueTime))))) fail(400, 'Prazo inválido.');
   if (!Array.isArray(task.subtasks) || task.subtasks.length > 200 || task.subtasks.some(s => !s || !text(s.title, 120, true) || (s.completed !== undefined && typeof s.completed !== 'boolean') || (s.id !== undefined && (!text(s.id, 120, true) || (previous && !previous.subtasks.some(p => p.id === s.id)))))) fail(400, 'Checklist inválido.');
   const existingIds = task.subtasks.filter(s => s.id).map(s => s.id);
+  if (task.predecessorIds !== undefined && (!Array.isArray(task.predecessorIds) || task.predecessorIds.length > 200 || task.predecessorIds.some(id => !text(id, 120, true)) || new Set(task.predecessorIds).size !== task.predecessorIds.length)) fail(400, 'Predecessoras inválidas.');
+  if (task.subtasks.some(s => s.assigneeId !== undefined && !text(s.assigneeId, 120))) fail(400, 'Responsável inválido.');
   if (new Set(existingIds).size !== existingIds.length) fail(400, 'Checklist duplicado.');
   if (!Array.isArray(task.attachments) || task.attachments.length > 20 || task.attachments.some(a => !attachmentValid(a)) || new Set(task.attachments.map(a => a.id)).size !== task.attachments.length) fail(400, 'Anexos inválidos.');
   const now = new Date().toISOString();
   task.id = previous?.id ?? randomUUID(); task.title = task.title.trim(); task.createdAt = previous?.createdAt ?? now; task.updatedAt = now; task.archived = false;
   task.completedAt = task.status === 'done' ? previous?.completedAt ?? now : undefined;
-  task.subtasks = task.subtasks.map(s => ({ id: s.id ?? randomUUID(), title: s.title.trim(), completed: s.completed ?? false, createdAt: previous?.subtasks.find(p => p.id === s.id)?.createdAt ?? now }));
+  task.subtasks = task.subtasks.map(s => ({ id: s.id ?? randomUUID(), title: s.title.trim(), completed: s.completed ?? false, assigneeId: s.assigneeId || undefined, createdAt: previous?.subtasks.find(p => p.id === s.id)?.createdAt ?? now }));
   return task;
 }
 
-export async function createCollaboration({ directory, ownerToken, publicAppUrl = '', sendInvitation }) {
+export async function createCollaboration({ directory, ownerToken, publicAppUrl = '', sendInvitation, sendPush }) {
   await mkdir(join(directory, 'shared-files'), { recursive: true });
   const key = createHash('sha256').update(`grimorio-shared-v1:${ownerToken}`).digest();
   const encrypt = data => { const nonce = randomBytes(12), cipher = createCipheriv('aes-256-gcm', key, nonce); const ciphertext = Buffer.concat([cipher.update(JSON.stringify(data), 'utf8'), cipher.final()]); return JSON.stringify({ nonce: nonce.toString('hex'), tag: cipher.getAuthTag().toString('hex'), ciphertext: ciphertext.toString('base64') }); };
@@ -52,7 +54,31 @@ export async function createCollaboration({ directory, ownerToken, publicAppUrl 
     return { id: member.id, name: member.name, role: member.role };
   };
   const find = id => { const share = shares.find(s => s.id === id); if (!share) fail(404, 'Lista compartilhada não encontrada.'); return share; };
-  const view = (share, actor) => ({ id: share.id, title: share.title, revision: share.revision, tasks: share.tasks, comments: share.comments, history: share.history, members: share.members.map(({ tokenHash, ...member }) => actor.role === 'owner' ? member : { id: member.id, name: member.name, role: member.role, revoked: member.revoked }), currentMember: actor });
+  const view = (share, actor) => ({ id: share.id, title: share.title, revision: share.revision, tasks: share.tasks, comments: share.comments, history: share.history, notifications: (share.notifications ?? []).filter(n => n.memberId === actor.id), members: share.members.map(({ tokenHash, ...member }) => actor.role === 'owner' ? member : { id: member.id, name: member.name, role: member.role, revoked: member.revoked }), currentMember: actor });
+  const validateWorkflow = (share, task, previous) => {
+    const byId = new Map(share.tasks.map(t => [t.id, t])); byId.set(task.id, task);
+    const active = new Set(), visited = new Set();
+    const visit = id => {
+      if (active.has(id)) fail(400, 'Dependências não podem conter ciclos.');
+      if (visited.has(id)) return;
+      const current = byId.get(id); if (!current) fail(400, 'Predecessora inexistente nesta lista.');
+      active.add(id); for (const parent of current.predecessorIds ?? []) visit(parent); active.delete(id); visited.add(id);
+    };
+    visit(task.id);
+    const startedSubtask = task.subtasks.some(s => s.completed && !previous?.subtasks.some(p => p.id === s.id && p.completed));
+    if ((task.status !== 'todo' || startedSubtask) && (task.predecessorIds ?? []).some(id => byId.get(id)?.status !== 'done')) fail(409, 'Conclua as predecessoras antes de iniciar ou concluir.');
+    for (const sub of task.subtasks) {
+      if (sub.assigneeId && sub.assigneeId !== 'owner' && !share.members.some(m => m.id === sub.assigneeId && !m.revoked && m.role === 'editor')) fail(400, 'Responsável deve ser um participante com permissão de edição.');
+      if (sub.assigneeId && previous?.subtasks.find(s => s.id === sub.id)?.assigneeId !== sub.assigneeId) {
+        share.notifications ??= [];
+        const textMsg = `Subtarefa atribuída: ${sub.title}`;
+        share.notifications.push({ id: randomUUID(), memberId: sub.assigneeId, taskId: task.id, text: textMsg, at: new Date().toISOString() });
+        share.notifications = share.notifications.slice(-1000);
+        const targetToken = sub.assigneeId === 'owner' ? share.ownerPushToken : share.members.find(m => m.id === sub.assigneeId)?.pushToken;
+        if (targetToken && sendPush) void Promise.resolve(sendPush(targetToken, textMsg)).catch(() => {});
+      }
+    }
+  };
   const audit = (share, actor, action, taskId, details) => {
     if (share.history.length >= 50000) fail(413, 'Limite de histórico desta lista atingido.');
     share.history.push({ id: randomUUID(), at: new Date().toISOString(), actorId: actor.id, actorName: actor.name, action, taskId, details });
@@ -75,6 +101,12 @@ export async function createCollaboration({ directory, ownerToken, publicAppUrl 
       return exclusive(async () => {
         if (!text(body?.title, 120, true) || !text(body?.ownerName, 80, true) || !Array.isArray(body?.tasks) || body.tasks.length < 1 || body.tasks.length > 200) fail(400, 'Informe nome, autor e entre 1 e 200 tarefas.');
         const share = { id: randomUUID(), title: body.title.trim(), ownerName: body.ownerName.trim(), revision: 0, tasks: body.tasks.map(t => sharedTask(t)), members: [], comments: [], history: [] };
+        if (body.sourceIds !== undefined) {
+          if (!Array.isArray(body.sourceIds) || body.sourceIds.length !== share.tasks.length || new Set(body.sourceIds).size !== body.sourceIds.length || body.sourceIds.some(id => !text(id, 120, true))) fail(400, 'Identidades de origem inválidas.');
+          const ids = new Map(body.sourceIds.map((id, i) => [id, share.tasks[i].id]));
+          for (const task of share.tasks) task.predecessorIds = (task.predecessorIds ?? []).map(id => { if (!ids.has(id)) fail(400, 'Inclua todas as predecessoras na lista.'); return ids.get(id); });
+        }
+        for (const task of share.tasks) validateWorkflow(share, task);
         return reply(201, await commit(share, actorFor(share, token), 'created', undefined, { taskCount: share.tasks.length }));
       });
     }
@@ -133,14 +165,23 @@ export async function createCollaboration({ directory, ownerToken, publicAppUrl 
         if (!body || Object.keys(body).some(k => !['role', 'revoked'].includes(k)) || (body.role !== undefined && !['viewer', 'editor'].includes(body.role)) || (body.revoked !== undefined && typeof body.revoked !== 'boolean')) fail(400, 'Permissão inválida.');
         Object.assign(member, body); return reply(200, await commit(share, actor, 'permission_changed', undefined, { memberId: member.id, role: member.role, revoked: member.revoked }));
       }
+      if (parts[2] === 'push' && parts.length === 3 && req.method === 'POST') {
+        if (typeof body?.pushToken !== 'string' || !/^(ExponentPushToken|ExpoPushToken)\[[\w-]+\]$/.test(body.pushToken)) fail(400, 'Token de push inválido.');
+        if (actor.id === 'owner') share.ownerPushToken = body.pushToken;
+        else { const member = share.members.find(m => m.id === actor.id); if (member) member.pushToken = body.pushToken; }
+        const next = [...shares.filter(s => s.id !== share.id), share];
+        await saveEncrypted(join(directory, 'shares.enc'), next); shares = next;
+        return reply(200, { registered: true });
+      }
       requireEdit(actor); revision(req, share);
       if (parts[2] === 'tasks' && parts.length === 3 && req.method === 'POST') {
         if (share.tasks.length >= 200) fail(400, 'Limite de tarefas atingido.');
-        const task = sharedTask(body); share.tasks.push(task); return reply(201, await commit(share, actor, 'task_created', task.id, { title: task.title }));
+        const task = sharedTask(body); validateWorkflow(share, task); share.tasks.push(task); return reply(201, await commit(share, actor, 'task_created', task.id, { title: task.title }));
       }
       if (parts[2] === 'tasks' && parts.length === 4 && req.method === 'PATCH') {
         const index = share.tasks.findIndex(t => t.id === parts[3]); if (index < 0) fail(404, 'Tarefa não encontrada.');
         const previous = share.tasks[index], next = sharedTask(body, previous);
+        validateWorkflow(share, next, previous);
         const details = Object.fromEntries(editable.filter(k => JSON.stringify(previous[k]) !== JSON.stringify(next[k])).map(k => [k, { before: previous[k], after: next[k] }]));
         share.tasks[index] = next; return reply(200, await commit(share, actor, next.status === 'done' && previous.status !== 'done' ? 'task_completed' : 'task_updated', next.id, details));
       }

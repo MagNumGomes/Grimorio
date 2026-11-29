@@ -43,6 +43,16 @@ export function validateCreateProjectInput(input: Partial<CreateProjectDTO>): Va
 
 function validateTask(input: Partial<CreateTaskDTO | UpdateTaskDTO>, creating: boolean): ValidationResult {
   const errors: Record<string, string> = {};
+  if (input.predecessorIds !== undefined && (!Array.isArray(input.predecessorIds) || input.predecessorIds.length > 200 || input.predecessorIds.some(id => !text(id, 120, true)) || new Set(input.predecessorIds).size !== input.predecessorIds.length)) errors.predecessorIds = 'Predecessoras inválidas ou duplicadas.';
+  if (input.earliestDate !== undefined && input.earliestDate !== '' && (!isValidDateFormat(input.earliestDate) || (!!input.dueDate && input.earliestDate > input.dueDate))) errors.earliestDate = 'Início flexível inválido ou posterior ao prazo.';
+  if (input.relativePriority !== undefined && (!Number.isInteger(input.relativePriority) || Math.abs(input.relativePriority) > 1000)) errors.relativePriority = 'Prioridade relativa: inteiro entre -1000 e 1000.';
+  if (!text(input.delayReason, 500)) errors.delayReason = 'Motivo do atraso: até 500 caracteres.';
+  for (const key of ['scheduledStart', 'scheduledEnd'] as const) if (input[key] !== undefined && input[key] !== '' && !Number.isFinite(Date.parse(input[key]!))) errors[key] = 'Horário planejado inválido.';
+  if (input.scheduledStart && input.scheduledEnd && input.scheduledEnd <= input.scheduledStart) errors.scheduledEnd = 'Fim deve ser posterior ao início.';
+  if (input.externalTask !== undefined) {
+    const e = input.externalTask;
+    if (!e || e.provider !== 'google' || !text(e.id, 1024, true) || !text(e.listId, 1024, true) || !Number.isFinite(Date.parse(e.syncedAt)) || !Number.isFinite(Date.parse(e.remoteUpdated))) errors.externalTask = 'Vínculo externo inválido.';
+  }
   if (input.attachments !== undefined) { const error = validateAttachments(input.attachments); if (error) errors.attachments = error; }
   if ((creating || input.title !== undefined) && !text(input.title, 120, true)) errors.title = 'O título do ritual é obrigatório e deve ter até 120 caracteres.';
   if (!text(input.description, 500)) errors.description = 'A descrição deve ter até 500 caracteres.';
@@ -86,6 +96,7 @@ function validateTask(input: Partial<CreateTaskDTO | UpdateTaskDTO>, creating: b
     if (!Array.isArray(input.subtasks) || input.subtasks.length > 200 || input.subtasks.some(s =>
       !s ||
       !text(s.title, 120, true) ||
+      (s.assigneeId !== undefined && !text(s.assigneeId, 120)) ||
       (s.completed !== undefined && typeof s.completed !== 'boolean') ||
       (s.id !== undefined && !text(s.id, 120, true)) ||
       (s.status !== undefined && !VALID_STATUSES.includes(s.status)) ||

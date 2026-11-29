@@ -11,7 +11,8 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "com.grimorio.app",
+      "package": "com.grimoriofrontend",
+      "googleServicesFile": "./google-services.json",
       "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#403243",
@@ -27,6 +28,7 @@
     },
     "plugins": [
       "./plugins/withDeepFocus.cjs",
+      "./plugins/withCaptureWidget.cjs",
       "expo-asset",
       "@react-native-community/datetimepicker",
       "expo-secure-store",
@@ -36,6 +38,11 @@
       ["expo-speech-recognition", { "microphonePermission": "Permita ditar tarefas no Grimório.", "speechRecognitionPermission": "Permita transcrever sua fala para revisar e criar tarefas." }],
       ["expo-location", { "isAndroidBackgroundLocationEnabled": true, "locationAlwaysAndWhenInUsePermission": "Permita que o Grimório avise ao chegar aos locais dos seus rituais." }],
       ["expo-calendar", { "calendarPermission": "Permita consultar sua agenda para sugerir horários livres." }]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "4ef407c5-7cc1-4c7a-b563-d737a1a7b97b"
+      }
+    }
   }
 }

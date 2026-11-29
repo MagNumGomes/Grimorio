@@ -1,14 +1,14 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as Location from 'expo-location';
-import * as Calendar from 'expo-calendar';
+import * as Calendar from 'expo-calendar/legacy';
 import * as TaskManager from 'expo-task-manager';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Task } from '../../domain/entities/task';
 import type { TimeSession } from '../../domain/entities/productivity';
 import { taskAlerts } from '../../domain/services/reminderPlanning';
 import { suggestReminderTime } from '../../domain/services/productivity';
-import { cloudRequest } from '../sync/syncService';
+import { cloudRequest, getSyncSettings } from '../sync/syncService';
 
 const GEOFENCE_TASK = 'grimorio-location-reminders';
 let deepFocusBlocked = false;
@@ -87,15 +87,20 @@ export async function enableGeofencing() {
   if (!(await Location.requestForegroundPermissionsAsync()).granted || !(await Location.requestBackgroundPermissionsAsync()).granted) throw new Error('Para avisar ao chegar, permita localização em segundo plano nas configurações do Android.');
 }
 export async function schedulePush(tasks: Task[], projectId: string) {
+  if (!(await getSyncSettings())) throw new Error('Conecte o servidor em Nuvem antes de registrar notificações push.');
+  projectId = projectId.trim();
+  if (!/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(projectId)) throw new Error('Informe o UUID do projeto Expo/EAS, não o ID do projeto Firebase.');
   await requestNotifications();
-  if (!/^[\da-f-]{36}$/i.test(projectId)) throw new Error('Informe o projectId EAS do aplicativo.');
   const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+  await sendPushReminders(tasks, token);
   await AsyncStorage.setItem('grimorio-push-token', token);
-  await updatePush(tasks);
 }
 export async function updatePush(tasks: Task[]) {
   const token = await AsyncStorage.getItem('grimorio-push-token');
-  if (token) await cloudRequest('/reminders', { method: 'POST', body: JSON.stringify({ token, alerts: taskAlerts(tasks).slice(0, 500).map(({ id, at }) => ({ id, at })) }) });
+  if (token && await getSyncSettings()) await sendPushReminders(tasks, token);
+}
+async function sendPushReminders(tasks: Task[], token: string) {
+  await cloudRequest('/reminders', { method: 'POST', body: JSON.stringify({ token, alerts: taskAlerts(tasks).slice(0, 500).map(({ id, at }) => ({ id, at })) }) });
 }
 export async function contextualReminder(task: Task, history: Task[]) {
   if (Platform.OS === 'web') return suggestReminderTime(task, history, []);

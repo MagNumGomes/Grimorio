@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { View, Text, StyleSheet, Pressable, FlatList, ActivityIndicator, useWindowDimensions, ScrollView, TextInput, Keyboard, PanResponder } from 'react-native';
+import { View, Text, StyleSheet, Pressable, FlatList, ActivityIndicator, ScrollView, TextInput, Keyboard, PanResponder } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { Task, TaskStatus, CreateTaskDTO, UpdateTaskDTO, Project } from '../../domain/entities/task';
 import { calculateProjectProgress, getAllCategoriesProgress } from '../../domain/services/projectService';
@@ -25,10 +25,12 @@ import { CaptureModal } from '../components/CaptureModal';
 import { SharingModal } from '../components/SharingModal';
 import { TaskCalendar } from '../components/TaskCalendar';
 import { MobileModal, ModalHeader } from '../components/MobileModal';
-
-const COLUMNS: { status: TaskStatus; label: string }[] = [
-  { status: 'todo', label: 'A Fazer' }, { status: 'in_progress', label: 'Em Andamento' }, { status: 'done', label: 'Concluído' },
-];
+import { InsightsModal } from '../components/InsightsModal';
+import { KanbanBoard } from '../components/KanbanBoard';
+import { ArcaneJourney } from '../components/ArcaneJourney';
+import { ArcaneSigil } from '../components/ArcaneSigil';
+import { arcaneTitleFont } from '../theme/typography';
+import { ArcaneGuide, ArcaneHeading } from '../components/ArcaneLanguage';
 
 export default function HomeScreen() {
   const data = useTasks();
@@ -39,19 +41,34 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
   const colors = useColors();
   const night = useNightMode();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [insightsOpen, setInsightsOpen] = useState(false);
+  const [kanbanDragging, setKanbanDragging] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
     const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
     return () => { show.remove(); hide.remove(); };
   }, []);
-  const { width } = useWindowDimensions();
   const [view, setView] = useState<'list' | 'kanban' | 'projects' | 'matrix' | 'calendar'>('list');
   const [captureOpen, setCaptureOpen] = useState(false);
   const [sharing, setSharing] = useState<{ selectedIds: string[]; invitation?: string } | null>(null);
   const [initialValues, setInitialValues] = useState<CreateTaskDTO>();
   useEffect(() => {
-    const receive = ({ url }: { url: string }) => { if (url.includes('#invite=')) setSharing({ selectedIds: [], invitation: url }); };
+    const receive = ({ url }: { url: string }) => {
+      if (url.includes('#invite=')) {
+        setSharing({ selectedIds: [], invitation: url });
+      } else if (url.startsWith('grimorio://capture')) {
+        if (url.includes('quick=1')) {
+          const title = `Tarefa rápida · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+          void data.createTask({ title, dueDate: getTodayDateString(), priority: 'Média', category: 'Outros', estimatedMinutes: 15 }).then(created => {
+            setMessage(`Tarefa rápida "${created.title}" adicionada com 1 toque!`);
+            openEdit(created);
+          }).catch(() => setCaptureOpen(true));
+        } else {
+          setCaptureOpen(true);
+        }
+      }
+    };
     void Linking.getInitialURL().then(url => { if (url) receive({ url }); });
     const subscription = Linking.addEventListener('url', receive); return () => subscription.remove();
   }, []);
@@ -66,7 +83,6 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
   const measureFolders = () => folderViews.current.forEach((view, name) => view.measureInWindow((x, y, width, height) => folderBounds.current.set(name, { x, y, width, height })));
   const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
   useEffect(() => { setView(data.preferences.layout); }, [data.preferences.layout]);
-  const [column, setColumn] = useState<TaskStatus>('todo');
   const [formOpen, setFormOpen] = useState(false);
   const [taskToEdit, setTaskToEdit] = useState<Task | null>(null);
   const [initialProjectId, setInitialProjectId] = useState<string>();
@@ -86,7 +102,7 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
   const openDraft = (draft: CreateTaskDTO) => { setTaskToEdit(null); setInitialProjectId(undefined); setInitialValues(draft); setCaptureOpen(false); setFormOpen(true); };
   const openFullScreen = (task: Task) => { setFocusedTaskId(task.id); setProductivityOpen(true); };
   const toggle = (id: string) => { const task = data.tasks.find(t => t.id === id); if (task && task.status !== 'done') setCompletion(task); else void run(() => data.toggleStatus(id)); };
-  const move = (id: string, status: TaskStatus) => { if (status === 'done') toggle(id); else void run(() => data.moveTask(id, status)); };
+  const move = (id: string, status: TaskStatus) => { if (data.tasks.find(t => t.id === id)?.status === status) return; if (status === 'done') toggle(id); else void run(() => data.moveTask(id, status)); };
   const submitTask = async (dto: CreateTaskDTO | UpdateTaskDTO) => {
     if (taskToEdit) await data.updateTask(taskToEdit.id, dto);
     else await data.createTask(dto as CreateTaskDTO);
@@ -118,13 +134,15 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
   const header = (
     <View>
       {view === 'list' && <View style={styles.summary}>
-        <Text style={styles.summarySymbol}>☾</Text>
+        <ArcaneSigil size={64} color={colors.goldLight} />
         <View style={{ flex: 1 }}>
-          <Text style={styles.summaryTitle}>Um passo de cada vez.</Text>
-          <Text style={styles.summaryText}>{todayCompleted} de {todayTasks.length} rituais de hoje concluídos</Text>
+          <Text style={{ color: colors.goldLight, fontSize: 10, letterSpacing: 2, marginBottom: 6 }}>A PÁGINA DE HOJE · SUAS TAREFAS</Text>
+          <Text style={styles.summaryTitle}>Um ritual, uma tarefa de cada vez.</Text>
+          <Text style={styles.summaryText}>{todayTasks.length ? `${todayCompleted} de ${todayTasks.length} rituais com prazo hoje concluídos` : 'Seu próximo capítulo começa com um novo ritual.'}</Text>
           <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: todayPercent }} style={styles.track}><View style={[styles.fill, { width: `${todayPercent}%` }]} /></View>
         </View>
       </View>}
+      {view === 'list' && !data.loading && !data.error && <ArcaneJourney tasks={data.tasks} dailyGoal={data.preferences.dailyGoal} />}
       {!['projects', 'calendar'].includes(view) && <View style={styles.segments}>
         {([{ key: 'list', label: 'Lista' }, { key: 'kanban', label: 'Quadro' }, { key: 'matrix', label: 'Matriz' }] as const).map(tab => (
           <Pressable key={tab.key} accessibilityRole="tab" accessibilityState={{ selected: view === tab.key }} style={[styles.tab, view === tab.key && styles.selected]} onPress={() => { setView(tab.key); if (tab.key === 'kanban') data.setStatusFilter('all'); }}>
@@ -135,14 +153,14 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
       {(actionError || message) && <Pressable accessibilityRole="button" accessibilityLabel="Fechar mensagem" onPress={() => { setActionError(null); setMessage(null); }} style={[styles.notice, actionError ? styles.error : undefined]}><Text accessibilityRole="alert" style={styles.text}>{actionError ?? message} ×</Text></Pressable>}
       {view !== 'projects' && <>
         <TextInput accessibilityLabel="Buscar em tarefas, notas, comentários e tags" placeholder="Buscar nos seus rituais…" placeholderTextColor={colors.muted} value={data.extraFilters.searchQuery ?? ''} onChangeText={searchQuery => data.setExtraFilters({ ...data.extraFilters, searchQuery })} returnKeyType="search" style={styles.search} />
-        <FilterBar statusFilter={data.statusFilter} onStatusChange={data.setStatusFilter} categoryFilter={data.categoryFilter} onCategoryChange={data.setCategoryFilter} priorityFilter={data.priorityFilter} onPriorityChange={data.setPriorityFilter} projectFilter={data.projectFilter} onProjectChange={data.setProjectFilter} projects={data.projects} sortOrder={data.sortOrder} onSortChange={data.setSortOrder} onClearFilters={data.clearFilters} hasActiveFilters={data.hasActiveFilters} totalResultsCount={data.processedTasks.length}>
+        <FilterBar additionalFiltersCount={Object.values(data.extraFilters).filter(Boolean).length + Number(data.todayOnly)} statusFilter={data.statusFilter} onStatusChange={data.setStatusFilter} categoryFilter={data.categoryFilter} onCategoryChange={data.setCategoryFilter} priorityFilter={data.priorityFilter} onPriorityChange={data.setPriorityFilter} projectFilter={data.projectFilter} onProjectChange={data.setProjectFilter} projects={data.projects} sortOrder={data.sortOrder} onSortChange={data.setSortOrder} onClearFilters={data.clearFilters} hasActiveFilters={data.hasActiveFilters} totalResultsCount={data.processedTasks.length}>
         <View>
           <View style={styles.row}>{[...new Map(data.tasks.flatMap(t => t.tags ?? []).map(t => [t.name, t])).values()].map(tag => <Pressable key={tag.name} accessibilityRole="button" accessibilityState={{ selected: data.extraFilters.tag === tag.name }} onPress={() => data.setExtraFilters({ ...data.extraFilters, tag: data.extraFilters.tag === tag.name ? undefined : tag.name })} style={{ minHeight: 48, justifyContent: 'center', borderColor: tag.color, borderWidth: 2, borderRadius: 12, padding: 10, backgroundColor: data.extraFilters.tag === tag.name ? colors.line : colors.cardPaper }}><Text style={{ color: colors.ink }}>● {tag.name}</Text></Pressable>)}</View>
           <Field label="Pasta" value={data.extraFilters.folder ?? ''} onChange={folder => data.setExtraFilters({ ...data.extraFilters, folder })} />
           {([['createdFrom', 'Criadas de'], ['createdTo', 'Criadas até'], ['dueFrom', 'Vencimento de'], ['dueTo', 'Vencimento até']] as const).map(([key, title]) => (
             <View key={key} style={{ marginBottom: 12 }}>
               <Text style={{ color: colors.ink, fontWeight: '600', fontSize: 14, marginBottom: 6 }}>{title}</Text>
-              <DateTimeField label={title} value={data.extraFilters[key] ?? ''} onChange={value => data.setExtraFilters({ ...data.extraFilters, [key]: value || undefined })} />
+              <DateTimeField label={title} value={data.extraFilters[key] ?? ''} onChange={value => data.setExtraFilters({ ...data.extraFilters, [key]: value || undefined })} allowClear />
             </View>
           ))}
         </View>
@@ -161,12 +179,12 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
     return <View style={[styles.project, { borderLeftColor: project.color ?? colors.gold }]}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.eyebrow}>{project.folder || 'Sem pasta'}</Text>
+          <Text style={styles.eyebrow}>CAPÍTULO · PROJETO · {project.folder || 'Sem pasta'}</Text>
           <Text style={styles.heading}>{project.icon || '◈'} {project.name}</Text>
           {!!project.description && <Text style={styles.subtitle}>{project.description}</Text>}
           <Text style={styles.subtitle}>{progress.completedTasks}/{progress.totalTasks} concluídos · {progress.progressPercent}%</Text>
         </View>
-        <ProgressRing percent={progress.progressPercent} label={project.name} subtitle={`${progress.completedTasks}/${progress.totalTasks}`} color={project.color ?? colors.gold} size={60} />
+        <ProgressRing symbol={project.icon || '◈'} percent={progress.progressPercent} label="Sigilo do projeto" subtitle={`${progress.completedTasks}/${progress.totalTasks}`} color={project.color ?? colors.gold} size={60} />
       </View>
       <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: progress.progressPercent }} style={styles.projectTrack}><View style={[styles.fill, { width: `${progress.progressPercent}%`, backgroundColor: project.color ?? colors.gold }]} /></View>
       <View style={styles.row}>
@@ -187,7 +205,7 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
     <View>
       {header}
       <View style={styles.project}>
-        <Text style={styles.heading}>Painel de Progresso em Tempo Real (Anéis Progressivos)</Text>
+        <ArcaneHeading term="chapter" />
         <Text style={styles.subtitle}>Percentual de tarefas concluídas por projeto e por categoria</Text>
         {data.projects.filter(p => !p.archived).length > 0 && (
           <>
@@ -223,7 +241,7 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
       </View>
 
       <View style={styles.project}>
-        <Text style={styles.heading}>Pastas e Reorganização de Tarefas (Arrastar entre Pastas)</Text>
+        <Text style={styles.heading}>Organizar por pastas</Text>
         <Text style={styles.subtitle}>
           Crie pastas e arraste uma tarefa (ou selecione-a abaixo e solte na pasta de destino) para reorganizar suas atividades.
         </Text>
@@ -307,7 +325,7 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
   return <SafeAreaView style={styles.container}>
     <StatusBar style={night ? 'light' : 'dark'} />
     <View style={styles.header}>
-      <View style={{ flex: 1 }}><Text style={styles.eyebrow}>{getHeaderDateBr()}</Text><Text accessibilityRole="header" style={styles.title}>{view === 'projects' ? 'Projetos' : view === 'calendar' ? 'Calendário' : data.todayOnly ? 'Seu dia' : 'Seus rituais'}</Text></View>
+      <View style={{ flex: 1 }}><Text style={styles.eyebrow}>✦ GRIMÓRIO · {getHeaderDateBr()}</Text><Text accessibilityRole="header" style={styles.title}>{view === 'projects' ? 'Capítulos · Projetos' : view === 'calendar' ? 'Calendário' : data.todayOnly ? 'Seu dia' : 'Rituais · Tarefas'}</Text></View>
       <Pressable accessibilityRole="button" accessibilityLabel="Abrir foco, metas e preferências" onPress={() => { setFocusedTaskId(null); setProductivityOpen(true); }} style={styles.focusButton}><Text style={styles.link}>◷ Foco</Text></Pressable>
     </View>
     {view === 'list' && <FlatList data={data.processedTasks} keyExtractor={item => item.task.id} contentContainerStyle={styles.content} ListHeaderComponent={header} ListEmptyComponent={empty}
@@ -315,31 +333,26 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
     {view === 'calendar' && <FlatList data={[0]} keyExtractor={String} contentContainerStyle={styles.content} ListHeaderComponent={header} renderItem={() => <TaskCalendar tasks={data.processedTasks.map(t => t.task)} renderTask={renderTask} onCreate={dueDate => openDraft({ title: '', dueDate, priority: 'Média', category: 'Outros', estimatedMinutes: 30 })} />} />}
     {view === 'projects' && <FlatList scrollEnabled={!draggingTaskId} data={data.projects.filter(p => !!p.archived === showArchivedProjects).sort((a, b) => (a.folder ?? '').localeCompare(b.folder ?? '') || a.name.localeCompare(b.name))} keyExtractor={p => p.id} contentContainerStyle={styles.content} ListHeaderComponent={projectsHeader} renderItem={({ item }) => projectCard(item)} ListEmptyComponent={!data.loading && !data.error ? <View style={styles.project}><Text style={styles.heading}>Nenhum projeto nesta visualização.</Text><Text style={styles.subtitle}>Crie um projeto e organize-o em uma pasta.</Text></View> : null} />}
     {view === 'matrix' && <FlatList data={(['11', '01', '10', '00'] as const)} keyExtractor={String} contentContainerStyle={styles.content} ListHeaderComponent={header} renderItem={({ item }) => <View style={styles.project}><Text style={styles.heading}>{{ '11': 'Fazer · Urgente e importante', '01': 'Planejar · Importante, não urgente', '10': 'Delegar · Urgente, não importante', '00': 'Reavaliar · Nem urgente nem importante' }[item]}</Text>{data.processedTasks.filter(({ task }) => `${task.urgent ? 1 : 0}${task.important ? 1 : 0}` === item).map(({ task }) => <View key={task.id}>{renderTask(task)}</View>)}</View>} />}
-    {view === 'kanban' && <FlatList data={[0]} keyExtractor={String} contentContainerStyle={styles.content} ListHeaderComponent={header} renderItem={() => <View>
-      {width < 900 && <View style={styles.row}>{COLUMNS.map(c => <Pressable key={c.status} accessibilityRole="tab" accessibilityState={{ selected: column === c.status }} onPress={() => setColumn(c.status)} style={[styles.tab, column === c.status && styles.selected]}><Text style={[styles.tabText, column === c.status && styles.selectedText]}>{c.label} ({data.processedTasks.filter(t => t.task.status === c.status).length})</Text></Pressable>)}</View>}
-      <View style={styles.board}>{COLUMNS.filter(c => width >= 900 || c.status === column).map(c => <View key={c.status} style={styles.column}>
-        <Text style={styles.heading}>{c.label} · {data.processedTasks.filter(t => t.task.status === c.status).length}</Text>
-        {data.processedTasks.filter(t => t.task.status === c.status).map(({ task }) => <View key={task.id}>{renderTask(task)}</View>)}
-        {data.processedTasks.every(t => t.task.status !== c.status) && <Text style={styles.subtitle}>Nenhum ritual nesta coluna.</Text>}
-      </View>)}</View>
-    </View>} />}
+    {view === 'kanban' && <FlatList scrollEnabled={!kanbanDragging} data={[0]} keyExtractor={String} contentContainerStyle={styles.content} ListHeaderComponent={header} renderItem={() => <KanbanBoard tasks={data.processedTasks.map(t => t.task)} renderTask={renderTask} onMove={move} onDragging={setKanbanDragging} />} />}
     {!keyboardVisible && <><View style={styles.createBar}>
       <Pressable accessibilityRole="button" accessibilityLabel="Capturar tarefa por voz ou texto" style={styles.captureButton} onPress={() => setCaptureOpen(true)}><Text style={styles.link}>✦ Capturar</Text></Pressable>
-      <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!data.error || data.loading }} style={[styles.button, (!!data.error || data.loading) && { opacity: 0.4 }]} disabled={!!data.error || data.loading} onPress={() => view === 'projects' ? setProjectOpen(true) : openCreate(data.projectFilter === 'all' ? undefined : data.projectFilter)}><Text style={styles.buttonText}>{view === 'projects' ? '+ Novo projeto' : '+ Novo ritual'}</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!data.error || data.loading }} style={[styles.button, (!!data.error || data.loading) && { opacity: 0.4 }]} disabled={!!data.error || data.loading} onPress={() => view === 'projects' ? setProjectOpen(true) : openCreate(data.projectFilter === 'all' ? undefined : data.projectFilter)}><Text style={styles.buttonText}>{view === 'projects' ? '+ Novo projeto' : '+ Nova tarefa'}</Text></Pressable>
     </View>
     <View style={styles.navigation}>
       {[
         { label: 'Hoje', icon: '⌂', active: data.todayOnly && view === 'list', press: () => { data.clearFilters(); data.setTodayOnly(true); setView('list'); } },
-        { label: 'Rituais', icon: '☷', active: !(data.todayOnly && view === 'list') && ['list', 'kanban', 'matrix'].includes(view), press: () => { data.clearFilters(); setView('list'); } },
+        { label: 'Tarefas', icon: '☷', active: !(data.todayOnly && view === 'list') && ['list', 'kanban', 'matrix'].includes(view), press: () => { data.clearFilters(); setView('list'); } },
         { label: 'Agenda', icon: '▦', active: view === 'calendar', press: () => { data.setTodayOnly(false); setView('calendar'); } },
         { label: 'Projetos', icon: '◈', active: view === 'projects', press: () => setView('projects') },
         { label: 'Mais', icon: '···', active: moreOpen, press: () => setMoreOpen(true) },
       ].map(item => <Pressable key={item.label} accessibilityRole="tab" accessibilityState={{ selected: item.active }} onPress={item.press} style={[styles.navItem, item.active && styles.navActive]}><Text style={[styles.navIcon, item.active && styles.navSelected]}>{item.icon}</Text><Text style={[styles.navLabel, item.active && styles.navSelected]}>{item.label}</Text></Pressable>)}
     </View></>}
     <MobileModal visible={moreOpen} animationType="slide" onRequestClose={() => setMoreOpen(false)}>
-      <ModalHeader title="Seu grimório" onClose={() => setMoreOpen(false)} />
+      <ModalHeader title="Seu grimório · Ferramentas" onClose={() => setMoreOpen(false)} />
       <ScrollView contentContainerStyle={{ padding: 20 }}>
         <Text style={styles.subtitle}>Ferramentas para organizar, compartilhar e acompanhar seu progresso.</Text>
+        <ArcaneGuide />
+        <Action label="◈ Relatórios, planejamento, importação e apresentação" onPress={() => { setMoreOpen(false); setInsightsOpen(true); }} />
         <Action label="◷ Foco, histórico, metas e preferências" onPress={() => { setMoreOpen(false); setFocusedTaskId(null); setProductivityOpen(true); }} />
         <Action label="↗ Listas compartilhadas e convites" onPress={() => { setMoreOpen(false); setSharing({ selectedIds: data.processedTasks.map(t => t.task.id) }); }} />
         <Action label={`☷ Arquivo · ${data.archivedTasks.length} rituais`} onPress={() => { setMoreOpen(false); setArchiveOpen(true); }} />
@@ -351,6 +364,7 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
     </MobileModal>
     {formOpen && <TaskFormModal key={taskToEdit?.id ?? 'create'} visible taskToEdit={taskToEdit} initialValues={initialValues} projects={data.projects.filter(p => !p.archived)} goals={data.state?.goals} history={data.tasks} initialProjectId={initialProjectId} onClose={() => setFormOpen(false)} onSubmit={submitTask} onSaveTemplate={async task => { await data.mutate(() => taskRepository.saveTemplate(task.id, task.title)); }} onSkip={async task => { await data.mutate(() => taskRepository.skipOccurrence(task.id)); }} />}
     {captureOpen && <CaptureModal onClose={() => setCaptureOpen(false)} onReview={openDraft} onCreateAutomatic={async draft => { await data.createTask(draft); setMessage('Ritual criado automaticamente pelo assistente!'); }} />}
+    {insightsOpen && <InsightsModal data={data} onClose={() => setInsightsOpen(false)} />}
     {sharing && <SharingModal tasks={data.tasks} selectedIds={sharing.selectedIds} initialInvitation={sharing.invitation} onClose={() => setSharing(null)} />}
     <ProductivityModal visible={productivityOpen} initialFocusedTaskId={focusedTaskId} onClose={() => { setProductivityOpen(false); setFocusedTaskId(null); }} data={data} onEdit={id => { const task = data.tasks.find(t => t.id === id); if (task) openEdit(task); }} />
     {completion && <CompletionModal task={completion} minutes={(completion.actualMinutes ?? 0) + (data.state?.sessions ?? []).filter(s => s.taskId === completion.id && !s.endedAt && s.kind !== 'background' && s.kind !== 'break').reduce((sum, s) => sum + sessionMinutes(s), 0)} onClose={() => setCompletion(null)} onComplete={async (actualMinutes, difficulty) => { await data.updateTask(completion.id, { status: 'done', actualMinutes, difficulty }); setMessage('Ritual concluído. Progresso registrado!'); }} />}
@@ -415,15 +429,15 @@ function ProjectFolder({ project, onSave }: { project: Project; onSave: (folder:
 const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.paper },
   content: { padding: 16, paddingTop: 8, paddingBottom: 96, width: '100%', maxWidth: 900, alignSelf: 'center' },
-  header: { paddingHorizontal: 20, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  header: { paddingHorizontal: 20, paddingVertical: 18, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: colors.lineHighlight, marginBottom: 8 },
   eyebrow: { fontSize: 11, letterSpacing: 0.8, fontWeight: '700', color: colors.goldDark, marginBottom: 4 },
-  title: { fontSize: 28, fontWeight: '800', color: colors.plum },
+  title: { fontSize: 32, fontFamily: arcaneTitleFont, color: colors.plum, letterSpacing: 0.3 },
   subtitle: { fontSize: 13, color: colors.muted, lineHeight: 20, marginBottom: 10 },
-  heading: { fontSize: 17, fontWeight: '800', color: colors.ink, marginBottom: 8 },
-  summary: { backgroundColor: colors.plum, padding: 18, borderRadius: 20, flexDirection: 'row', gap: 16, alignItems: 'center', marginBottom: 16 },
+  heading: { fontSize: 20, fontFamily: arcaneTitleFont, color: colors.ink, marginBottom: 8 },
+  summary: { backgroundColor: colors.plumDark, padding: 20, borderRadius: 18, borderWidth: 1, borderColor: colors.gold, flexDirection: 'row', gap: 16, alignItems: 'center', marginBottom: 16 },
   summarySymbol: { color: colors.goldLight, fontSize: 38 },
-  summaryTitle: { color: colors.goldLight, fontSize: 16, fontWeight: '700' },
-  summaryText: { color: colors.cardPaper, fontSize: 12, marginTop: 4 },
+  summaryTitle: { color: colors.goldLight, fontSize: 24, fontFamily: arcaneTitleFont },
+  summaryText: { color: colors.cardPaper, fontSize: 12, lineHeight: 19, marginTop: 6 },
   track: { height: 5, borderRadius: 4, backgroundColor: colors.plumLight, marginTop: 12, overflow: 'hidden' },
   fill: { height: '100%', backgroundColor: colors.gold },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'center' },
@@ -432,7 +446,7 @@ const baseStyles = StyleSheet.create({
   selected: { backgroundColor: colors.plum },
   tabText: { color: colors.plum, fontWeight: '700', fontSize: 14, textAlign: 'center' },
   selectedText: { color: colors.goldLight },
-  button: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.plum, padding: 12, borderRadius: 16 },
+  button: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.plum, borderWidth: 1, borderColor: colors.gold, padding: 12, borderRadius: 12 },
   buttonText: { color: colors.goldLight, fontWeight: '800', fontSize: 15 },
   createBar: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.paper },
   captureButton: { minHeight: 52, paddingHorizontal: 16, justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 16, backgroundColor: colors.cardPaper },
@@ -447,7 +461,7 @@ const baseStyles = StyleSheet.create({
   projectTask: { color: colors.ink, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.line },
   board: { flexDirection: 'row', gap: 16, marginTop: 14 },
   column: { flex: 1, minWidth: 0, backgroundColor: colors.line, padding: 10, borderRadius: 10 },
-  navigation: { flexDirection: 'row', paddingHorizontal: 8, paddingVertical: 6, backgroundColor: colors.cardPaper, borderTopWidth: 1, borderTopColor: colors.line },
+  navigation: { flexDirection: 'row', paddingHorizontal: 8, paddingVertical: 6, backgroundColor: colors.cardPaper, borderTopWidth: 1, borderTopColor: colors.lineHighlight },
   navItem: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', borderRadius: 14, paddingVertical: 4 },
   navActive: { backgroundColor: colors.line },
   navIcon: { fontSize: 23, color: colors.muted },

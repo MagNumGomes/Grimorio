@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import type { SharedAccess, SharedList } from '../../domain/entities/sharing';
 import { cachedSharedList, cacheSharedList, clearSharedCache, readSharedList } from '../../infrastructure/sharing/sharingService';
+import { notifyAssignments } from '../../infrastructure/device/assignmentNotifications';
 
 export function useSharedList(access: SharedAccess | null) {
   const [list, setList] = useState<SharedList | null>(null), [error, setError] = useState(''), [online, setOnline] = useState(false);
@@ -22,6 +23,7 @@ export function useSharedList(access: SharedAccess | null) {
           const next = await readSharedList(access, revision, controller.signal); if (!active) return;
           responded = true; revision = next.revision; accept(next); setOnline(true); setError('');
           await cacheSharedList(access, next);
+          await notifyAssignments(next);
         } catch (e) {
           if (!active) return;
           setOnline(false); setError(e instanceof Error ? e.message : 'Sem conexão. Os dados exibidos são uma cópia local.');

@@ -10,6 +10,7 @@ import { useThemeStyles } from '../theme/ThemeProvider';
 export type StatusFilter = 'all' | TaskStatus;
 
 interface FilterBarProps {
+  additionalFiltersCount?: number;
   children?: React.ReactNode;
   statusFilter: StatusFilter;
   onStatusChange: (status: StatusFilter) => void;
@@ -28,6 +29,7 @@ interface FilterBarProps {
 }
 
 export function FilterBar({
+  additionalFiltersCount = 0,
   children,
   statusFilter,
   onStatusChange,
@@ -65,7 +67,7 @@ export function FilterBar({
     (categoryFilter !== 'all' ? 1 : 0) +
     (priorityFilter !== 'all' ? 1 : 0) +
     (projectFilter !== 'all' ? 1 : 0) +
-    (statusFilter !== 'all' ? 1 : 0);
+    (statusFilter !== 'all' ? 1 : 0) + additionalFiltersCount;
 
   const selectedProject = projects.find((p) => p.id === projectFilter);
 
@@ -110,6 +112,8 @@ export function FilterBar({
 
           <Pressable
             style={[styles.chipButton, hasActiveFilters && styles.chipActive]}
+            accessibilityRole="button"
+            accessibilityLabel={`Abrir filtros: ${activeFiltersCount} ativos`}
             onPress={() => setFilterModalOpen(true)}
           >
             <Text style={[styles.chipButtonText, hasActiveFilters && styles.chipActiveText]}>

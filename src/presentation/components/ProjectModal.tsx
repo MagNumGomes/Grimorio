@@ -14,6 +14,7 @@ import type { CreateProjectDTO } from '../../domain/entities/task';
 import { validateCreateProjectInput } from '../../domain/services/taskValidation';
 import { colors } from '../theme/colors';
 import { useColors, useThemeStyles } from '../theme/ThemeProvider';
+import { arcaneTitleFont } from '../theme/typography';
 
 interface ProjectModalProps {
   visible: boolean;
@@ -94,7 +95,7 @@ export function ProjectModal({ visible, onClose, onSubmit }: ProjectModalProps) 
       >
         <View style={styles.sheetContainer}>
           <View style={styles.sheetHeader}>
-            <View>
+            <View style={{ flex: 1 }}>
               <Text style={styles.sheetEyebrow}>ORGANIZAÇÃO POR OBJETIVOS</Text>
               <Text style={styles.sheetTitle}>Novo Projeto</Text>
             </View>
@@ -106,7 +107,7 @@ export function ProjectModal({ visible, onClose, onSubmit }: ProjectModalProps) 
           <ScrollView keyboardShouldPersistTaps="handled" style={styles.scrollArea} showsVerticalScrollIndicator={false}>
             {errors.form && (
               <View style={styles.errorBox}>
-                <Text style={styles.errorBoxText}>{errors.form}</Text>
+                <Text accessibilityRole="alert" style={styles.errorBoxText}>{errors.form}</Text>
               </View>
             )}
 
@@ -115,6 +116,7 @@ export function ProjectModal({ visible, onClose, onSubmit }: ProjectModalProps) 
                 Nome do Projeto <Text style={styles.required}>*</Text>
               </Text>
               <TextInput
+                accessibilityLabel="Nome do projeto"
                 style={[styles.input, errors.name && styles.inputError]}
                 value={name}
                 onChangeText={(text) => {
@@ -138,6 +140,7 @@ export function ProjectModal({ visible, onClose, onSubmit }: ProjectModalProps) 
               <Text style={styles.label}>Descrição (Opcional)</Text>
               <TextInput
                 style={[styles.input, styles.textArea, errors.description && styles.inputError]}
+                accessibilityLabel="Descrição do projeto"
                 value={description}
                 onChangeText={setDescription}
                 placeholder="Descreva o objetivo deste projeto..."
@@ -155,13 +158,14 @@ export function ProjectModal({ visible, onClose, onSubmit }: ProjectModalProps) 
               {errors.folder && <Text style={styles.errorText}>{errors.folder}</Text>}
             </View>
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Ícone Simbólico</Text>
+              <Text style={styles.label}>Sigilo · Símbolo do projeto</Text>
               <View style={styles.iconGrid}>
                 {ICON_PRESETS.map((icon) => (
                   <Pressable
                     key={icon}
                     accessibilityRole="button"
                     accessibilityLabel={`Ícone ${icon}`}
+                    accessibilityState={{ selected: selectedIcon === icon }}
                     style={[
                       styles.iconOption,
                       selectedIcon === icon && styles.iconOptionActive,
@@ -189,6 +193,7 @@ export function ProjectModal({ visible, onClose, onSubmit }: ProjectModalProps) 
                     key={col.value}
                     accessibilityRole="button"
                     accessibilityLabel={col.name}
+                    accessibilityState={{ selected: selectedColor === col.value }}
                     style={[
                       styles.colorOption,
                       { backgroundColor: col.value },
@@ -206,11 +211,13 @@ export function ProjectModal({ visible, onClose, onSubmit }: ProjectModalProps) 
           </ScrollView>
 
           <View style={styles.footer}>
-            <Pressable style={styles.cancelBtn} onPress={handleClose}>
+            <Pressable accessibilityRole="button" style={styles.cancelBtn} onPress={handleClose}>
               <Text style={styles.cancelBtnText}>Cancelar</Text>
             </Pressable>
             <Pressable
               style={[styles.submitBtn, submitting && styles.submitBtnDisabled]}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: submitting, busy: submitting }}
               onPress={handleSubmit}
               disabled={submitting}
             >
@@ -255,8 +262,8 @@ const baseStyles = StyleSheet.create({
   },
   sheetTitle: {
     color: colors.ink,
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 24,
+    fontFamily: arcaneTitleFont,
   },
   closePressable: {
     width: 48,
@@ -312,7 +319,7 @@ const baseStyles = StyleSheet.create({
     fontWeight: '600',
   },
   errorBox: {
-    backgroundColor: '#faebeb',
+    backgroundColor: colors.crimsonLight,
     borderWidth: 1,
     borderColor: colors.crimson,
     padding: 10,

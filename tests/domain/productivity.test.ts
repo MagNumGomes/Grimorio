@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nextOccurrence } from '../../src/domain/services/recurrence';
-import { achievements, goalProgress, inferEnergy, sessionMinutes, suggestReminderTime, refineEstimateFromHistory, generateGoalBreakdownPlan } from '../../src/domain/services/productivity';
+import { achievements, completionReward, goalProgress, inferEnergy, sessionMinutes, suggestReminderTime, refineEstimateFromHistory, generateGoalBreakdownPlan } from '../../src/domain/services/productivity';
 import { calculatePriorityScore } from '../../src/domain/services/prioritization';
 import { filterTasks, buildTaskSearchIndex, searchTasksWithIndex } from '../../src/domain/services/taskFiltering';
 import { validateCreateTaskInput } from '../../src/domain/services/taskValidation';
@@ -9,6 +9,18 @@ import { getInitialSeedTasks, TaskRepository } from '../../src/infrastructure/re
 import type { Recurrence } from '../../src/domain/entities/task';
 import type { Goal, TimeSession } from '../../src/domain/entities/productivity';
 import { taskAlerts } from '../../src/domain/services/reminderPlanning';
+
+test('Displayed reward breakdown matches earned XP, level boundaries and reopening behavior', () => {
+  const task = { ...getInitialSeedTasks()[0], dueDate: '2026-11-22', dueTime: '10:00', priority: 'Alta' as const, status: 'done' as const, completedAt: new Date(2026, 10, 22, 11).toISOString() };
+  assert.deepEqual(completionReward(task, new Date(2026, 10, 22, 10)), { base: 10, priority: 10, recovery: 0, total: 20 });
+  assert.deepEqual(completionReward(task, new Date(task.completedAt)), { base: 10, priority: 10, recovery: 5, total: 25 });
+  const tasks = Array.from({ length: 4 }, (_, i) => ({ ...task, id: `reward-${i}` }));
+  const stats = achievements(tasks, new Date(task.completedAt));
+  assert.equal(stats.xp, 100); assert.equal(stats.level, 2); assert.equal(stats.today, 4);
+  assert.equal(achievements(tasks.map(t => ({ ...t, archived: true }))).xp, 100);
+  assert.equal(achievements([{ ...task, status: 'todo', completedAt: undefined }]).xp, 0);
+  assert.equal(completionReward({ ...task, skipped: true }, new Date(task.completedAt)).total, 0);
+});
 
 test('Recurrence preserves month-end and leap-year anchors, skips exceptions and respects the end', () => {
   const monthly: Recurrence = { frequency: 'monthly', interval: 1, anchorDate: '2024-01-31', excludedDates: [] };

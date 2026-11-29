@@ -21,7 +21,7 @@ index.ts → HomeScreen → useTasks → TaskRepository → AsyncStorage
 | `src/infrastructure/device` | Notificações, push, agenda, geofences e acesso ao foco profundo nativo. |
 | `src/infrastructure/attachments` e `sharing` | Arquivos locais e cliente de listas compartilhadas. |
 | `src/presentation` | Telas, componentes, hooks e temas; recebe erros e apresenta ações ao usuário. |
-| `plugins` | Plugin Expo e código Android do módulo de foco profundo. |
+| `plugins` | Plugins Expo e código Android nativo (foco profundo e widget de captura). |
 | `server` | API HTTP pessoal, backup, push, colaboração e convites por SMTP. |
 | `tests` | Domínio, infraestrutura, servidor e regressões das dependências. |
 
@@ -36,7 +36,8 @@ index.ts → HomeScreen → useTasks → TaskRepository → AsyncStorage
 
 ## Regras e interface
 
-- `HomeScreen`: Lista, Kanban, Matriz, Agenda, Projetos, pastas e anéis de progresso. Arraste entre pastas usa `PanResponder`; Kanban usa ações por botão.
+- `HomeScreen`: Lista, Kanban, Matriz, Agenda, Projetos, pastas e anéis de progresso. Pastas e `KanbanBoard` usam `PanResponder`, mantendo ações por botão.
+- `InsightsModal`: relatórios SVG com diagnóstico automático de padrões de atraso e sugestões de melhoria, planejamento por agenda, previsão de carga e delegação (com inferência de contatos do histórico), importação CSV/texto, sincronização automática e manual com Google Tasks, slides e captura PNG. Regras isoladas em `reports`, `scheduling`, `taskImport` e `dependencies`; detalhes na [Análise de requisitos](ANALISE-REQUISITOS.md).
 - `ProductivityModal`: foco, histórico pesquisável, modelos, metas, preferências e nuvem. Sessões calculam duração por timestamps, sem depender de JavaScript contínuo em segundo plano.
 - Busca: índice de tokens/documentos normalizados em memória, com comentários e inclusão opcional de arquivados.
 - Priorização e refinamento de esforço usam regras e histórico. O planejamento estratégico gera metas intermediárias e ações genéricas editáveis.
@@ -57,6 +58,16 @@ index.ts → HomeScreen → useTasks → TaskRepository → AsyncStorage
 Execute `npm run server` com `GRIMORIO_TOKEN` configurado. Variáveis: `HOST`/`PORT` (padrões `127.0.0.1:3001`), `GRIMORIO_DATA_DIR`, `GRIMORIO_ORIGIN` e `GRIMORIO_APP_URL`. Convites por e-mail usam `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` e `SMTP_FROM`.
 
 Para acesso pelo celular, configurar endereço acessível, HTTPS e as credenciais na área Nuvem do app. Push requer projeto EAS/Firebase e permissões Android. Dados e segredos locais são ignorados pelo Git.
+
+### Firebase e notificações push
+
+- `npm run server` carrega o `.env` na raiz. Copie `.env.example`, gere um `GRIMORIO_TOKEN` próprio (mínimo 32 caracteres) e configure os serviços necessários. O token não é exibido nos logs.
+- O fluxo é **Android → token Expo → backend Node.js → Expo Push Service → Firebase Cloud Messaging → Android**. Firebase não substitui o backend de tarefas e backups.
+- `google-services.json` configura o cliente Firebase Android; seu pacote deve coincidir com `android.package` em `app.json`. `GOOGLE_SERVICES_JSON` pode substituir o caminho do arquivo.
+- Defina `EAS_PROJECT_ID` com o UUID do projeto Expo/EAS. No console EAS, associe a credencial de serviço FCM v1 do mesmo projeto Firebase ao aplicativo Android. A chave de serviço permanece no EAS; não deve entrar no APK.
+- Em **Preferências**, informe o mesmo UUID EAS e registre o aparelho para push após conectar em **Nuvem**. Se a segurança adicional de push estiver ativada no Expo, configure `EXPO_ACCESS_TOKEN` apenas no servidor.
+- `SMTP_HOST` e `SMTP_FROM` são necessários para habilitar envio de convites; autenticação depende do provedor. Sem SMTP, compartilhe o link do convite diretamente.
+- Uma compilação bem-sucedida confirma a integração do cliente Firebase, mas não valida credenciais FCM no EAS, SMTP ou disponibilidade de um servidor HTTPS. Homologue envio/recebimento em aparelho físico.
 
 ## Verificação
 

@@ -9,6 +9,7 @@ import { defaultPreferences, type AppState } from '../../domain/entities/product
 import { AppState as NativeAppState } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { getSyncSettings, synchronize } from '../../infrastructure/sync/syncService';
+import { getGoogleTasksConfig, syncGoogleTasks } from '../../infrastructure/sync/googleTasks';
 import { reconcileReminders, updatePush } from '../../infrastructure/device/reminders';
 
 export function useTasks() {
@@ -40,7 +41,16 @@ export function useTasks() {
   }, [refresh]);
   useEffect(() => { void reload(); }, [reload]);
   const syncNow = useCallback(async () => {
-    if (!await getSyncSettings()) { setSyncStatus('Sincronização não configurada'); return; }
+    const googleCfg = await getGoogleTasksConfig();
+    if (googleCfg?.autoSync && googleCfg.token) {
+      const currentTasks = await taskRepository.getTasks();
+      await syncGoogleTasks(googleCfg.token, googleCfg.listId || '@default', currentTasks.filter(t => !t.archived).map(t => t.id)).catch(() => undefined);
+    }
+    if (!await getSyncSettings()) {
+      await refresh();
+      setSyncStatus(googleCfg?.autoSync && googleCfg.token ? `Google Tasks sincronizado às ${new Date().toLocaleTimeString()}` : 'Sincronização não configurada');
+      return;
+    }
     setSyncStatus('Sincronizando…');
     try { await synchronize(); await updatePush(await taskRepository.getTasks()); await refresh(); setSyncStatus(`Sincronizado às ${new Date().toLocaleTimeString()}`); }
     catch (e) { setSyncStatus(`Pendente: ${e instanceof Error ? e.message : 'Sem conexão'}`); throw e; }

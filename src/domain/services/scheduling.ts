@@ -51,7 +51,43 @@ export function planSchedule(tasks: Task[], busy: BusyInterval[], options: Plann
   return { slots, unscheduled, capacity, load, overload: Math.max(0, load - capacity) };
 }
 
-export function delegationSuggestions(tasks: Task[], contacts: { name: string; categories: string[]; availableMinutes: number }[], overloadedMinutes: number) {
+export interface DelegationContact { name: string; categories: string[]; availableMinutes: number }
+export function inferContactsFromHistory(tasks: Task[], sharedLists: { tasks: Task[]; members: { id: string; name: string; role: string; revoked?: boolean }[]; history?: { actorName: string; action: string; taskId?: string }[] }[] = []): DelegationContact[] {
+  const map = new Map<string, Set<string>>();
+  const record = (name: string, category?: string) => {
+    const clean = name.trim();
+    if (!clean || clean.toLowerCase() === 'você' || clean.toLowerCase() === 'proprietário') return;
+    if (!map.has(clean)) map.set(clean, new Set());
+    if (category) map.get(clean)!.add(category);
+  };
+  for (const task of tasks) {
+    for (const entry of task.commentEntries ?? []) record(entry.author, task.category);
+  }
+  for (const list of sharedLists) {
+    const editors = list.members.filter(m => !m.revoked && m.role === 'editor');
+    for (const member of editors) record(member.name);
+    for (const task of list.tasks) {
+      for (const sub of task.subtasks) {
+        if (sub.assigneeId) {
+          const member = editors.find(m => m.id === sub.assigneeId);
+          if (member) record(member.name, task.category);
+        }
+      }
+    }
+    for (const event of list.history ?? []) {
+      const task = list.tasks.find(t => t.id === event.taskId);
+      record(event.actorName, task?.category);
+    }
+  }
+  const allCategories = ['Trabalho', 'Estudos', 'Organização', 'Projetos', 'Pessoal', 'Bem-estar', 'Grimório', 'Outros'];
+  return [...map.entries()].map(([name, cats]) => ({
+    name,
+    categories: cats.size > 0 ? [...cats] : allCategories,
+    availableMinutes: 120,
+  }));
+}
+
+export function delegationSuggestions(tasks: Task[], contacts: DelegationContact[], overloadedMinutes: number) {
   let remaining = overloadedMinutes;
   const capacity = contacts.map(c => ({ ...c }));
   return tasks.filter(t => !t.archived && t.status === 'todo').sort((a, b) => (a.relativePriority ?? 0) - (b.relativePriority ?? 0)).flatMap(task => {
@@ -59,6 +95,6 @@ export function delegationSuggestions(tasks: Task[], contacts: { name: string; c
     const contact = capacity.find(c => c.categories.includes(task.category) && c.availableMinutes >= task.estimatedMinutes);
     if (!contact) return [];
     contact.availableMinutes -= task.estimatedMinutes; remaining -= task.estimatedMinutes;
-    return [{ taskId: task.id, contact: contact.name, reason: `${task.category}: ${task.estimatedMinutes} min dentro da disponibilidade informada.` }];
+    return [{ taskId: task.id, contact: contact.name, reason: `${task.category}: ${task.estimatedMinutes} min dentro da disponibilidade (${contact.categories.join(', ')}).` }];
   });
 }

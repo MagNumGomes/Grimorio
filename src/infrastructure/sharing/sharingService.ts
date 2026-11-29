@@ -52,6 +52,17 @@ const cacheKey = (access: SharedAccess) => `@grimorio_share_${contentHash(utf8To
 export async function cacheSharedList(access: SharedAccess, list: SharedList) { await AsyncStorage.setItem(cacheKey(access), JSON.stringify(list)); }
 export async function cachedSharedList(access: SharedAccess) { const raw = await AsyncStorage.getItem(cacheKey(access)); return raw ? parseSharedList(JSON.parse(raw)) : null; }
 export async function clearSharedCache(access: SharedAccess) { await AsyncStorage.removeItem(cacheKey(access)); }
+export async function allCachedSharedLists(): Promise<SharedList[]> {
+  try {
+    const keys = (await AsyncStorage.getAllKeys()).filter(k => k.startsWith('@grimorio_share_'));
+    if (!keys.length) return [];
+    const pairs = await AsyncStorage.multiGet(keys);
+    return pairs.flatMap(([, raw]) => {
+      if (!raw) return [];
+      try { return [parseSharedList(JSON.parse(raw))]; } catch { return []; }
+    });
+  } catch { return []; }
+}
 export async function uploadSharedAttachments(access: SharedAccess, list: SharedList) {
   const attachments = [...new Map(list.tasks.flatMap(t => t.attachments ?? []).map(a => [a.id, a])).values()];
   for (const a of attachments) if (await attachmentRepository.has(a)) await sharingRequest(access, `/shares/${access.shareId}/attachments/${a.id}`, { method: 'PUT', body: JSON.stringify({ base64: toBase64(await attachmentRepository.read(a)) }) });
@@ -75,5 +86,13 @@ export async function updateSharedTask(access: SharedAccess, revision: number, t
 }
 export async function createSharedTask(access: SharedAccess, revision: number, dto: CreateTaskDTO) {
   return parseSharedList(await sharingRequest(access, `/shares/${access.shareId}/tasks`, { method: 'POST', headers: { 'If-Match': String(revision) }, body: JSON.stringify(sharedTaskFields(dto)) }));
+}
+export async function registerSharedPushToken(access: SharedAccess): Promise<boolean> {
+  try {
+    const pushToken = await AsyncStorage.getItem('grimorio-push-token');
+    if (!pushToken) return false;
+    await sharingRequest(access, `/shares/${access.shareId}/push`, { method: 'POST', body: JSON.stringify({ pushToken }) });
+    return true;
+  } catch { return false; }
 }
 export async function shareInvitationLink(link: string) { if (Platform.OS === 'web') { if (navigator.share) await navigator.share({ title: 'Convite do Grimório', text: 'Acesse a lista compartilhada', url: link }); else await navigator.clipboard.writeText(link); } else await Share.share({ message: link }); }

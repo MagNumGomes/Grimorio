@@ -5,6 +5,7 @@ import type { Goal } from '../../domain/entities/productivity';
 import { Action, Choices, Field, FormattedNotes } from './ProductivityControls';
 import { useColors } from '../theme/ThemeProvider';
 import { currentReminderLocation, contextualReminder } from '../../infrastructure/device/reminders';
+import { rankAboveTask, rankBelowTask } from '../../domain/services/prioritization';
 import { parseDateTime } from '../../shared/utils/dateUtils';
 import { FormSection } from './FormSection';
 import { ArcaneHeading } from './ArcaneLanguage';
@@ -45,6 +46,22 @@ export function TaskDetailsFields({ value, onChange, dueDate, projects, goals, t
       {history.filter(t => t.id !== task.id).map(t => <Action key={t.id} label={`${t.status === 'done' ? '✓ ' : ''}${t.title}`} selected={value.predecessorIds?.includes(t.id)} onPress={() => set({ predecessorIds: value.predecessorIds?.includes(t.id) ? value.predecessorIds.filter(id => id !== t.id) : [...value.predecessorIds ?? [], t.id] })} />)}
       <Field label="Disponível a partir de (AAAA-MM-DD)" value={value.earliestDate ?? ''} onChange={earliestDate => set({ earliestDate })} />
       <Field label="Prioridade relativa (-1000 a 1000; maior primeiro)" value={String(value.relativePriority ?? 0)} onChange={n => set({ relativePriority: Number(n) })} />
+      {history.filter(t => t.id !== task.id && !t.archived && t.status !== 'done').length > 0 && <>
+        <Text style={{ color: c.ink, fontWeight: '600', marginTop: 6, marginBottom: 4 }}>Comparação direta ("Este ritual é mais importante que…"):</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+          {history.filter(t => t.id !== task.id && !t.archived && t.status !== 'done').map(other => {
+            const isHigher = (value.relativePriority ?? 0) > (other.relativePriority ?? 0);
+            return (
+              <Action
+                key={other.id}
+                label={`${isHigher ? '▲ Mais importante que' : '▽ Menos/igual a'} "${other.title}" (${other.relativePriority ?? 0})`}
+                selected={isHigher}
+                onPress={() => set({ relativePriority: isHigher ? rankBelowTask(other, value.relativePriority ?? 0) : rankAboveTask(other, value.relativePriority ?? 0) })}
+              />
+            );
+          })}
+        </View>
+      </>}
       <Field label="Motivo do atraso (para relatórios)" value={value.delayReason ?? ''} onChange={delayReason => set({ delayReason })} />
     </FormSection>
     <FormSection title="Organização e prioridade" description="Pastas, energia, contexto e matriz">

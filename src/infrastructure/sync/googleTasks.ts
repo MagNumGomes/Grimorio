@@ -1,5 +1,27 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Task, TaskStatus } from '../../domain/entities/task';
 import { taskRepository } from '../repositories/taskRepository';
+
+let memoryGoogleConfig: { token: string; listId: string; autoSync: boolean } | null = null;
+const isNativeRuntime = () => typeof navigator !== 'undefined' && navigator.product === 'ReactNative';
+export async function getGoogleTasksConfig() {
+  if (isNativeRuntime()) {
+    try {
+      const raw = await AsyncStorage.getItem('@grimorio_google_tasks');
+      if (raw) memoryGoogleConfig = JSON.parse(raw);
+    } catch {}
+  }
+  return memoryGoogleConfig;
+}
+export async function saveGoogleTasksConfig(config: { token: string; listId: string; autoSync: boolean } | null) {
+  memoryGoogleConfig = config;
+  if (isNativeRuntime()) {
+    try {
+      if (config) await AsyncStorage.setItem('@grimorio_google_tasks', JSON.stringify(config));
+      else await AsyncStorage.removeItem('@grimorio_google_tasks');
+    } catch {}
+  }
+}
 
 interface GoogleTask { id: string; title: string; notes?: string; due?: string; status: 'completed' | 'needsAction'; updated: string; deleted?: boolean; etag: string }
 export async function syncGoogleTasks(token: string, listId: string, selectedIds: string[]) {

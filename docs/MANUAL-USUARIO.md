@@ -1,290 +1,279 @@
 # Manual do usuário — Grimório
 
-**Plataforma:** Android · **Atualização:** 22/11/2026
+**Plataforma:** Android · **Atualização:** 29/11/2026
 
 O Grimório ajuda a organizar tarefas, projetos e metas, acompanhar o tempo e manter o foco. No aplicativo, uma tarefa também é chamada de **ritual**.
 
 ## Índice
 
 1. [Primeiros passos](#1-primeiros-passos)
-2. [Navegação](#2-navegação)
+2. [Navegação e guia de palavras](#2-navegação-e-guia-de-palavras)
 3. [Criar e acompanhar tarefas](#3-criar-e-acompanhar-tarefas)
 4. [Organizar e encontrar tarefas](#4-organizar-e-encontrar-tarefas)
 5. [Rotinas e lembretes](#5-rotinas-e-lembretes)
-6. [Captura, voz e anexos](#6-captura-voz-e-anexos)
+6. [Captura, voz, widget e anexos](#6-captura-voz-widget-e-anexos)
 7. [Foco e registro de tempo](#7-foco-e-registro-de-tempo)
-8. [Histórico, modelos e metas](#8-histórico-modelos-e-metas)
-9. [Personalização](#9-personalização)
-10. [Sincronização e backup](#10-sincronização-e-backup)
-11. [Listas compartilhadas](#11-listas-compartilhadas)
-12. [Dúvidas e solução de problemas](#12-dúvidas-e-solução-de-problemas)
+8. [Histórico, modelos, metas e jornada arcana](#8-histórico-modelos-metas-e-jornada-arcana)
+9. [Relatórios, planejamento, importação e apresentação](#9-relatórios-planejamento-importação-e-apresentação)
+10. [Personalização](#10-personalização)
+11. [Sincronização e backup](#11-sincronização-e-backup)
+12. [Listas compartilhadas e equipe](#12-listas-compartilhadas-e-equipe)
+13. [Dúvidas e solução de problemas](#13-dúvidas-e-solução-de-problemas)
+
+---
 
 ## 1. Primeiros passos
 
-1. Obtenha o APK do Grimório com o responsável pelo projeto e abra-o no celular.
+1. Obtenha o APK do Grimório (`builds/grimorio-1.0.0-preview.apk`) e abra-o no celular Android.
 2. Se solicitado, autorize o Android a instalar aplicativos pela origem utilizada.
 3. Conclua a instalação e abra **Grimório**.
-4. Toque em **+ Novo ritual**, preencha uma tarefa e salve.
+4. Toque em **+ Nova tarefa**, preencha o título e salve.
 
-Tarefas pessoais, projetos e registros locais podem ser usados sem internet e sem configurar um servidor. Sincronização, backup remoto e colaboração precisam de configuração adicional.
+Tarefas pessoais, projetos e registros locais funcionam integralmente offline, sem internet e sem configurar um servidor. Sincronização na nuvem, backup remoto, Google Tasks e colaboração exigem configuração adicional.
 
-O aplicativo solicita acesso a microfone, arquivos, notificações, calendário ou localização conforme o recurso utilizado. Para gerar o APK, consulte as [instruções no README](../README.md).
+O aplicativo solicita acesso a microfone, arquivos, notificações, Não Perturbe, calendário ou localização conforme o recurso utilizado. Para gerar o APK a partir do código-fonte, consulte as [instruções no README](../README.md).
 
-## 2. Navegação
+---
+
+## 2. Navegação e guia de palavras
+
+### Áreas principais
 
 | Área | Para que serve |
 | --- | --- |
-| **Hoje** | Consultar tarefas com prazo para hoje, incluindo as concluídas. |
-| **Rituais** | Consultar tarefas e alternar entre Lista, Quadro e Matriz. |
-| **Projetos** | Agrupar tarefas e acompanhar o progresso. |
-| **Agenda** | Consultar prazos nas visões diária, semanal e mensal. |
-| **Foco** | Acessar cronômetros, Histórico, Modelos, Metas, Preferências e Nuvem. |
-| **Capturar** | Criar tarefas por texto ou voz. |
-| **Mais** | Abrir arquivo, listas compartilhadas e ações de desfazer/refazer. |
+| **Hoje (`⌂`)** | Consultar o resumo e as tarefas com prazo para hoje, incluindo as concluídas. |
+| **Tarefas (`☷`)** | Consultar rituais e alternar entre **Lista**, **Quadro** (Kanban) e **Matriz** (Eisenhower). |
+| **Agenda (`▦`)** | Consultar prazos nas visões diária, semanal e mensal e criar tarefas em um dia específico. |
+| **Projetos (`◈`)** | Agrupar tarefas em projetos e pastas e acompanhar os anéis de progresso. |
+| **Foco (`◷`)** | Acessar Foco do Dia, Pomodoro, tela cheia, Foco Profundo, Histórico, Modelos, Metas, Preferências e Nuvem. |
+| **Capturar (`✦`)** | Criar tarefas rapidamente por texto em linguagem natural ou ditado por voz. |
+| **Mais (`···`)** | Abrir o guia de palavras, relatórios/planejamento/importação/slides, listas compartilhadas, arquivo e desfazer/refazer. |
+
+### Palavras do Grimório: guia rápido
+
+Os nomes arcanos acompanham funções comuns. Você pode consultar **Mais → Guia de palavras e símbolos** a qualquer momento:
+
+| Nome na interface | Significado |
+| --- | --- |
+| **Ritual** | Tarefa que você quer realizar. |
+| **Capítulo** | Projeto que reúne tarefas. |
+| **Sigilo** | Símbolo escolhido para identificar um projeto; o anel mostra seu progresso. |
+| **Selo de conclusão** | Marca visual de tarefa concluída (`✓`); uma ocorrência pulada recebe rótulo próprio. |
+| **Santuário** | Área de foco e cronômetros. Pomodoro é uma sessão com duração definida, seguida de pausa. |
+| **Escriba** | Assistente local de captura por texto e voz, que prepara um rascunho com data e passos. |
+| **Observatório** | Relatórios de produtividade e análise de atrasos com seus dados registrados. |
+| **Crônicas** | Histórico de conclusões e Arquivo, em áreas separadas. Arquivar não significa concluir. |
+| **Fórmula** | Modelo reutilizável que cria uma tarefa para hoje com passos reiniciados. |
+| **Reserva de energia** | Comparação do esforço estimado com o tempo disponível, em minutos (planejamento de carga). |
+| **Encadeamento** | Dependências: tarefas que precisam terminar antes que outras possam ser iniciadas. |
+| **Pergaminho compartilhável** | Imagem PNG da lista de tarefas filtrada para compartilhar fora do aplicativo. |
+| **XP / Insígnia** | Pontos de experiência / marca de progresso na sua jornada arcana. |
+
+---
 
 ## 3. Criar e acompanhar tarefas
 
 ### Criar ou editar
 
-1. Toque em **+ Novo ritual**. Para editar uma tarefa existente, use a ação de edição do cartão.
-2. Informe título, categoria, prioridade, prazo e esforço estimado em minutos.
-3. Expanda as seções do formulário para acrescentar detalhes.
-4. Salve pelo botão no rodapé. Se houver erro, corrija o campo indicado e tente novamente.
+1. Toque em **+ Nova tarefa**. Para editar uma tarefa existente, use a ação **Editar** do cartão.
+2. Informe título, categoria, prioridade, prazo, horário e esforço estimado em minutos (o formulário sugere ajustes de tempo quando há histórico concluído naquela categoria/prioridade).
+3. Expanda as seções do formulário para acrescentar descrição, subtarefas, dependências, prioridade relativa, organização, notas/tags, repetição/lembretes, metas e anexos.
+4. Salve pelo botão no rodapé (**Criar ritual** ou **Salvar alterações**).
 
-Exemplo: **Estudar para a prova**, categoria **Estudos**, prioridade **Alta**, prazo amanhã e esforço de **50 minutos**.
+### Subtarefas, dependências, notas e comentários
 
-### Subtarefas, notas e comentários
+- **Subtarefas aninhadas:** Crie subtarefas com prazos e status próprios (*A fazer*, *Fazendo*, *Concluído*) e aninhe uma subtarefa dentro de outra se necessário. Expanda o checklist no cartão para marcar os passos; o progresso do checklist reflete automaticamente no status da tarefa principal.
+- **Dependências e planejamento:** Selecione quais rituais precisam ser concluídos antes de iniciar a tarefa atual, defina uma janela flexível (**Disponível a partir de**) e compare a importância diretamente com outras tarefas (**"Este ritual é mais importante que…"**).
+- **Notas enriquecidas:** Em **Notas e tags**, registre notas com formatação básica: `**negrito**`, `*itálico*`, `` `código` ``, `# título` ou `- lista`.
+- **Histórico de comentários:** Preencha o autor e o texto e toque em **+ Registrar comentário no histórico** para manter um registro cronológico de atualizações.
 
-- No formulário, crie subtarefas e organize sua hierarquia. Elas podem ter status e prazos próprios.
-- Expanda o checklist no cartão para marcar os passos concluídos; o andamento dos itens pode atualizar o estado da tarefa principal.
-- Em **Notas e tags**, registre notas com `**negrito**`, `*itálico*`, `# título` ou `- lista`.
-- Para registrar uma observação cronológica, preencha autor e novo comentário, toque em **Registrar comentário no histórico** e salve a tarefa.
+### Iniciar, concluir, arquivar e desfazer
 
-### Iniciar, concluir e arquivar
+- Use **Iniciar** para colocar uma tarefa em andamento e **Concluir** ao terminá-la. Tarefas com predecessoras pendentes ficam bloqueadas até a conclusão das dependências.
+- Na conclusão, informe o **tempo real gasto** e a **dificuldade encontrada (1 a 5)**. Esse feedback refina automaticamente as estimativas futuras.
+- Use **Arquivar** (no menu do cartão) para retirar uma tarefa da lista ativa sem perdê-la. Abra **Mais → Arquivo** para pesquisar, restaurar ou excluir itens arquivados definitivamente.
+- Para corrigir uma ação recente (como excluir, concluir ou importar tarefas), abra **Mais → Desfazer** (ou **Refazer**). O aplicativo mantém uma pilha persistida de até 20 ações.
 
-- Use **Iniciar** para colocar uma tarefa em andamento e **Concluir** ao terminá-la.
-- Na conclusão, informe o tempo real e a dificuldade quando solicitado. Esses registros ajudam nas futuras sugestões de esforço.
-- Use **Arquivar** para retirar uma tarefa da lista ativa. Abra **Mais → Arquivo** para restaurar ou excluir itens arquivados.
-- Para corrigir uma ação recente, abra **Mais → Desfazer**. Use **Refazer** para reaplicá-la. O histórico mantém até 20 ações locais; mudanças remotas podem limpar essa sequência.
-
-Arquivar conserva a tarefa para consulta; excluir remove o item. O registro de uma conclusão anterior pode continuar no histórico mesmo após a exclusão da tarefa.
+---
 
 ## 4. Organizar e encontrar tarefas
 
-### Lista, Quadro e Matriz
+### Lista, Quadro Kanban e Matriz
 
-- **Lista:** consulte cartões e use filtros ou ordenação.
-- **Quadro:** acompanhe as colunas A Fazer, Em Andamento e Concluído. Mude o estado pelos botões dos cartões; arrastar entre colunas ainda não está disponível.
-- **Matriz:** distribua tarefas por urgência e importância. Esses atributos são definidos em **Organização e prioridade**, no formulário.
+- **Lista:** Consulte cartões detalhados e use a barra de filtros ou a ordenação (**✦ Sugestão Arcana**, **Prazo**, **Prioridade** ou **Esforço**).
+- **Quadro (Kanban):** Acompanhe as colunas *A fazer*, *Em andamento* e *Concluído*. Arraste o cartão pela alça **`⠿ Arrastar`** e solte sobre o cabeçalho da coluna de destino, ou utilize os botões diretos do cartão.
+- **Matriz (Eisenhower):** Visualize e priorize tarefas classificadas pelos atributos **Urgente** e **Importante** (*Fazer*, *Planejar*, *Delegar* e *Reavaliar*).
 
-A ordenação sugerida considera prazo, prioridade, esforço, energia e contexto por regras automáticas. Você também pode escolher outra ordenação.
+### Projetos, pastas e painel de progresso
 
-### Projetos e pastas
+1. Abra **Projetos** na barra inferior para visualizar o **Painel de Progresso** em tempo real, com anéis SVG mostrando o percentual concluído em cada projeto ativo e em cada categoria.
+2. Toque em **+ Novo projeto** para criar um capítulo com nome, descrição, cor, sigilo e pasta.
+3. Uma tarefa pode ser associada a um projeto principal e a múltiplos **Projetos adicionais** no formulário.
+4. Na seção **Organizar por pastas**, crie novas pastas e arraste as tarefas (`⠿`) entre elas (ou toque na tarefa e depois na pasta de destino) para reorganizá-las.
 
-1. Abra **Projetos** e toque em **+ Novo projeto**.
-2. Preencha os dados e salve.
-3. Ao editar uma tarefa, selecione os projetos em **Organização e prioridade**. Uma tarefa pode participar de mais de um projeto.
-4. Acompanhe o avanço pelos indicadores de progresso.
+### Pesquisa full-text, tags, filtros de data e agenda
 
-Crie pastas pelo campo **Nova pasta** e pelo botão **Criar pasta**. Para associar uma tarefa, preencha **Pasta da tarefa** no formulário ou use o arraste entre pastas na área correspondente. Pastas são agrupamentos simples, sem subpastas.
+- **Busca Full-Text:** Digite no campo de busca superior para pesquisar instantaneamente em títulos, descrições, notas formatadas, comentários e tags usando o índice local.
+- **Tags coloridas:** Em **Notas e tags**, informe marcadores no formato `nome:#cor` separados por vírgula (ex.: `estudo:#778b72, urgente:#c08050`) e filtre por eles no painel **◈ Filtros**.
+- **Filtros por data:** No modal **◈ Filtros**, filtre tarefas por intervalo de **data de criação** (*Criadas de / até*) ou **data de vencimento** (*Vencimento de / até*) usando seletores de calendário.
+- **Agenda:** Na aba **Agenda**, alterne entre as visões de **Dia**, **Semana** e **Mês** e toque em qualquer dia para ver suas tarefas ou criar uma nova com aquela data.
 
-### Pesquisa, filtros e agenda
-
-- Use a busca para localizar conteúdos das tarefas, incluindo notas e comentários pessoais.
-- Combine filtros de status, categoria, prioridade, projeto, pasta e datas. Limpe os filtros se uma tarefa não aparecer.
-- Em **Notas e tags**, informe marcadores separados por vírgula. Exemplo: `estudo:#778b72, prova:#c08050`.
-- Na **Agenda**, alterne entre dia, semana e mês e selecione uma data para consultar ou iniciar uma tarefa com aquele prazo.
-
-O calendário mostra ocorrências já criadas. Comentários de listas compartilhadas são consultados na própria lista, não na busca pessoal.
+---
 
 ## 5. Rotinas e lembretes
 
-### Repetir uma tarefa
+### Tarefas recorrentes e exceções
 
-1. Abra a tarefa e expanda **Repetição e lembretes**.
-2. Em **Repetir**, escolha diária, semanal, mensal, anual ou a cada X dias.
-3. Ajuste o intervalo e, se necessário, a data final.
-4. Para excluir dias específicos, preencha **Pular datas** com datas `AAAA-MM-DD` separadas por vírgula.
-5. Salve. Ao concluir a ocorrência, o aplicativo gera a próxima conforme a regra.
+1. No formulário da tarefa, expanda **Repetição e lembretes**.
+2. Em **Repetir**, escolha **Diária**, **Semanal**, **Mensal**, **Anual** ou **A cada X dias** (personalizada).
+3. Configure o intervalo, a data limite opcional (**Repetir até**) e datas específicas a ignorar (**Pular datas** no formato `AAAA-MM-DD`).
+4. Ao concluir uma tarefa recorrente, o sistema calcula automaticamente a próxima ocorrência com base no último prazo e na periodicidade configurada.
+5. Para pular apenas a ocorrência atual sem afetar as demais, abra a edição da tarefa e toque em **Pular esta ocorrência**. Alterar o prazo de uma ocorrência reagenda somente aquela data.
 
-Para ignorar apenas a ocorrência atual, abra sua edição e toque em **Pular esta ocorrência**. Para ajustar o prazo atual, edite sua data; confira também a regra da série.
+### Múltiplos alertas, notificações inteligentes e localização (GPS)
 
-### Receber alertas
+1. Em **Foco → Preferências → Alertas e permissões**, toque em **Ativar notificações locais**.
+2. Na tarefa, informe múltiplos alertas em minutos antes do prazo (ex.: `0, 60, 1440` para ser lembrado na hora, 1 hora antes e 1 dia antes).
+3. Toque em **Sugerir alerta pela agenda e histórico** para que o aplicativo recomende um horário ideal sem conflito com os eventos do seu calendário e alinhado aos seus horários habituais de maior produtividade.
+4. Para lembretes baseados em localização (geofencing), toque em **Lembrar ao chegar ao local atual (GPS)**, defina o nome do local e o raio em metros, e autorize **Geofences em segundo plano** em Preferências.
 
-1. Em **Foco → Preferências**, toque em **Ativar notificações locais** e autorize o Android.
-2. Na tarefa, informe os minutos antes do prazo. Exemplo: `0, 15, 60` gera alertas no horário, 15 minutos antes e uma hora antes.
-3. Salve a tarefa.
+---
 
-**Sugerir alerta pela agenda e histórico** consulta a agenda mediante permissão. Para lembrar ao chegar a um local, use **Lembrar ao chegar ao local atual (GPS)**, ajuste nome/raio e autorize geofences em segundo plano nas Preferências.
+## 6. Captura, voz, widget e anexos
 
-Push é uma configuração adicional: o responsável pelo projeto deve fornecer o Project ID EAS e configurar o serviço. Alertas dependem das permissões e das restrições de bateria/segundo plano do Android.
+### Assistente em linguagem natural e voz
 
-## 6. Captura, voz e anexos
+1. Toque em **✦ Capturar** na barra inferior.
+2. Digite ou use **Ditar tarefa por voz (pt-BR)** para falar uma frase natural, como `"Apresentar relatório na sexta às 15h"`.
+3. Toque em **Criar tarefa automaticamente com data e subtarefas** para que o assistente crie a tarefa imediatamente com a data calculada e sugestões de subtarefas, ou escolha **Interpretar e revisar passos** para ajustar os itens antes de salvar.
 
-### Criar por texto ou voz
+### Widget Android de tarefa rápida em 1 toque
 
-1. Toque em **Capturar**.
-2. Digite uma descrição, por exemplo: “Estudar amanhã às 18h”, ou use **Ditar tarefa por voz (pt-BR)**.
-3. Termine a transcrição antes de prosseguir.
-4. Escolha **Interpretar e revisar passos**, selecione os passos desejados e toque em **Revisar no formulário completo**.
-5. Confira título, data e subtarefas e salve.
+- Na tela inicial do seu Android, pressione e segure um espaço vazio, abra **Widgets** e adicione **Capturar no Grimório** (`✦ Capturar no Grimório`).
+- Ao tocar no widget, o Grimório adiciona imediatamente uma tarefa rápida para hoje com um único toque e exibe os detalhes para edição imediata caso queira complementar.
 
-Também é possível usar **Criar tarefa automaticamente com data e subtarefas**. Essa ação cria a tarefa diretamente; abra-a depois para conferir a interpretação. O reconhecimento no dispositivo depende da disponibilidade do serviço/modelo de fala no celular.
+### Anexos de documentos, imagens e notas de voz
 
-### Acrescentar arquivos e áudio
+- No formulário da tarefa, expanda **Arquivos e notas de voz**.
+- Toque em **Anexar imagem, PDF ou planilha** para escolher arquivos do armazenamento do dispositivo, ou toque em **Gravar nota de voz** para gravar um lembrete de áudio com o microfone e ouvi-lo diretamente na tarefa.
 
-Na seção de anexos do formulário, selecione um arquivo ou grave uma nota de voz. Autorize o acesso solicitado, finalize a gravação ou importação e salve a tarefa. O aplicativo informa formatos ou tamanhos não aceitos.
-
-Uma nota de voz fica como anexo de áudio; o ditado transforma fala em texto para criar a tarefa.
+---
 
 ## 7. Foco e registro de tempo
 
-1. Abra **Foco** e escolha uma tarefa.
-2. Use **Pomodoro** para um período definido ou **Cronômetro livre** para contar o tempo sem duração prevista.
-3. Ao terminar, toque em **Encerrar e registrar tempo**.
-4. Use **Pausa de 10 minutos** ou a pausa personalizada antes de iniciar outro período.
+1. Abra **◷ Foco** no topo da tela.
+2. Toque em **✦ Ativar Foco do Dia e iniciar Pomodoro** para ocultar as demais abas e exibir apenas as tarefas mais importantes do dia com o cronômetro Pomodoro em execução.
+3. Em qualquer tarefa, você pode iniciar um **Pomodoro** (duração definida), um **Cronômetro livre** ou abrir o **⛶ Modo tela cheia desta tarefa** (que oculta barras de status/navegação e distrações).
+4. Caso o cronômetro automático esteja ativado em Preferências, mover uma tarefa para *Em andamento* inicia a contagem de tempo automaticamente.
+5. Ao atingir **50 minutos contínuos de trabalho**, o sistema sugere uma **pausa de 10 minutos** e permite registrá-la.
+6. Em **Atividade de fundo**, registre o tempo gasto em atividades paralelas (como ouvir um podcast enquanto trabalha) sem interromper o cronômetro da tarefa principal.
 
-**Ativar Foco do Dia e iniciar Pomodoro** inicia uma sessão e restringe a visualização ao foco. **Modo tela cheia desta tarefa** concentra a tela em uma atividade. Uma **atividade paralela** registra separadamente algo como ouvir um podcast.
+### Modo de Foco Profundo (Não Perturbe)
 
-### Foco profundo
+1. Na aba **Foco** ou no modo tela cheia, toque em **Modo de foco profundo (bloquear notificações e limitar interação)**.
+2. Na primeira vez, autorize o acesso à política de **Não Perturbe** do Android e volte ao aplicativo.
+3. Quando ativo, o foco profundo silencia notificações do dispositivo, bloqueia alertas internos e permite **Fixar o aplicativo na tela** do Android até você tocar em **Desbloquear foco profundo**.
 
-1. Selecione a opção de foco profundo.
-2. Caso solicitado, autorize o acesso a **Não Perturbe** nas configurações Android e volte ao aplicativo.
-3. Na tela cheia, você também pode escolher **Fixar o aplicativo na tela** e confirmar no Android.
-4. Ao terminar, use **Desbloquear foco profundo** para restaurar notificações e navegação. Se fixou a tela, siga o gesto ou combinação de botões que o próprio Android informa para desafixá-la.
+---
 
-Esse recurso precisa do APK com o módulo nativo atualizado. A duração do foco e das pausas é ajustada em **Preferências**.
+## 8. Histórico, modelos, metas e jornada arcana
 
-## 8. Histórico, modelos e metas
+### Histórico, linha do tempo e precisão de estimativas
 
-### Consultar o histórico
+- Em **Foco → Histórico**, pesquise tarefas concluídas por texto e filtre por período de conclusão, categoria ou prioridade.
+- Consulte a estatística de **Precisão das estimativas (%)**, compare o tempo estimado com o tempo real gasto e visualize a **Linha do tempo diária** com a alocação de tempo em barras horizontais.
 
-Em **Foco → Histórico**, pesquise por conteúdo e filtre por período de conclusão, categoria ou prioridade. Compare tempo estimado, tempo real e dificuldade. **Abrir tarefa original** fica disponível enquanto a tarefa ainda existir.
+### Modelos de tarefas em 1 toque
 
-### Reutilizar um modelo
+1. Ao editar uma tarefa existente, toque em **Salvar versão gravada como modelo** no final do formulário.
+2. Abra **Foco → Modelos** e toque em **Criar tarefa a partir do modelo** para instanciar um novo ritual para hoje com um único toque e checklist reiniciado.
 
-1. Crie e salve a tarefa que servirá de base.
-2. Abra sua edição e toque em **Salvar versão gravada como modelo**. Alterações ainda não salvas não entram no modelo.
-3. Vá a **Foco → Modelos** e toque em **Instanciar modelo com 1 toque**.
-4. Edite a nova tarefa para ajustar o prazo e outros detalhes.
-
-### Criar uma meta
+### Planejamento estratégico e metas
 
 1. Abra **Foco → Metas**.
-2. Informe título, período, quantidade de tarefas e prazo.
-3. Se necessário, selecione um objetivo superior.
-4. Escolha se deseja desdobrar automaticamente e toque em **Criar meta estratégica**.
-5. Vincule tarefas pelo campo **Meta vinculada**, no formulário da tarefa.
+2. Defina uma meta **Anual**, **Semestral**, **Trimestral** ou **Mensal**, informando a quantidade de tarefas e o prazo.
+3. Com o desdobramento automático ativo (ou tocando em **✦ Desdobrar automaticamente em plano trimestral, mensal e diário**), o sistema gera as metas trimestrais/mensais intermediárias e as tarefas diárias distribuídas ao longo do período.
 
-O desdobramento gera metas intermediárias e ações genéricas editáveis. Revise o plano para adequá-lo ao objetivo. Acompanhe também a meta diária, XP e insígnias disponíveis.
+### Sua jornada arcana: XP, níveis e insígnias
 
-## 9. Personalização
+- Concluir uma tarefa rende **10 XP**, com **+10 XP** de bônus para prioridade *Alta* e **+5 XP** ao concluir uma tarefa que estava atrasada. A cada **100 XP**, você sobe um nível.
+- As insígnias desbloqueáveis são **Primeiro ritual** (1 conclusão), **Constância · 10 rituais** (10 conclusões) e **Mestre do foco** (500 XP), acompanhadas da sua **Meta mínima diária** de conclusões. Detalhes visuais em [UI Arcana](UI-ARCANA.md).
 
-Em **Foco → Preferências**, ajuste:
+---
 
-- Tema: **Arcano**, **Floresta** ou **Oceano**.
-- Modo noturno: ativado, desativado ou por horário.
-- Densidade e layout inicial.
-- Energia e contexto atual para as sugestões.
-- Meta mínima diária e duração do foco/pausa.
-- Cronômetro automático ao iniciar uma tarefa.
+## 9. Relatórios, planejamento, importação e apresentação
 
-Nos campos que exibem um botão **Salvar**, toque nele após alterar o valor.
+Acesse todas essas ferramentas em **Mais → Relatórios, planejamento, importação e apresentação**:
 
-## 10. Sincronização e backup
+### Relatórios semanais/mensais e análise de atrasos
 
-### Conectar ao servidor
+-Na aba **Relatórios**, alterne entre **Semana** e **Mês** para visualizar gráficos em SVG com total de tarefas concluídas, tempo médio de conclusão, anel de cumprimento de prazos (no prazo vs. com atraso) e barras de distribuição por categoria.
+- Em **Análise de atrasos**, o sistema exibe os motivos registrados, **identifica automaticamente os padrões mais comuns de atraso** (como tarefas com muitas subtarefas, prioridade baixa adiada, esforço extenso/subestimado ou bloqueio por dependências) e apresenta **sugestões práticas de melhoria na gestão**.
 
-1. Solicite ao responsável pela instalação a URL HTTPS e o token de acesso.
-2. Abra **Foco → Nuvem**.
-3. Preencha a URL, o token e uma senha de criptografia com pelo menos 12 caracteres.
-4. Toque em **Conectar e sincronizar** e aguarde a confirmação.
-5. Para acessar o mesmo cofre em outro aparelho, use as mesmas configurações e senha.
+### Planejamento diário, agenda, previsão de carga e delegação
 
-Guarde a senha: ela é necessária para abrir os dados criptografados. A sincronização acontece ao reconectar, retornar ao aplicativo e durante sua execução; não depende de execução contínua com o app encerrado.
+1. Na aba **Planejamento**, defina a data de referência, o horizonte de dias e a janela diária de trabalho (hora inicial e final).
+2. Toque em **Gerar cronograma com agenda do dispositivo** para ler os eventos do calendário nativo do Android e alocar automaticamente suas tarefas pendentes nos horários livres (respeitando durações estimadas, dependências, prioridades relativas e janelas de prazo flexível).
+3. O painel calcula a **Previsão de carga de trabalho** e alerta caso os minutos necessários superem sua disponibilidade (**Excesso**).
+4. Para reduzir a sobrecarga, os contatos são inferidos automaticamente do seu histórico de comentários e listas compartilhadas (ou podem ser informados no formato `nome;categoria;minutos`). Toque em **Sugerir delegação para reduzir excesso** para ver quais tarefas delegar e a qual contato.
 
-### Restaurar dados
+### Importação em massa (CSV/texto) e Google Tasks
 
-1. Em **Nuvem**, toque em **Consultar backups diários**.
-2. Escolha **Restaurar backup de [data]**.
-3. Aguarde a confirmação e confira as tarefas restauradas. A restauração pode ser desfeita pela ação de desfazer.
+- **Importação CSV/Texto:** Na aba **Importar / Google**, escolha entre **CSV** ou **Texto (uma tarefa por linha)**, selecione um arquivo do dispositivo (ou cole o conteúdo), toque em **Validar e visualizar** e confirme em **Confirmar importação**. Exemplo de CSV:
+  ```csv
+  title,description,dueDate,dueTime,priority,category,estimatedMinutes
+  Revisar relatório,Conferir os números,2026-12-10,17:00,Alta,Trabalho,45
+  "Estudar, revisar e praticar",Capítulo 3,2026-12-11,,Média,Estudos,60
+  ```
+- **Google Tasks:** Expanda **Google Tasks**, informe o token OAuth com escopo `https://www.googleapis.com/auth/tasks` e o ID da lista (`@default`), mantenha a **Sincronização automática** ativada e toque em **Sincronizar e salvar configuração Google Tasks**.
 
-O backup remoto contém o último estado sincronizado. Se aparecer um conflito, confira as versões e use a recuperação dos campos locais ou remotos quando disponível.
+### Modo de apresentação (slides) e compartilhamento em imagem PNG
 
-Os dados pessoais locais ficam no celular sem criptografia do documento. O cofre remoto é criptografado no cliente. Antes de limpar os dados do aplicativo ou desinstalá-lo, confira se os dados necessários foram sincronizados.
+- Na aba **Slides / imagem**, navegue pelos slides dos seus projetos ativos e tarefas filtradas usando **← Slide anterior** e **Próximo slide →** para conduzir reuniões de planejamento.
+- Expanda **Imagem da lista filtrada** para visualizar o cartão estilizado com os rituais e seus status e toque em **Gerar e compartilhar PNG** para exportar e enviar a imagem.
 
-## 11. Listas compartilhadas
+---
 
-### Criar e convidar
+## 10. Personalização
 
-1. Configure a conexão em **Nuvem**.
-2. Abra **Mais → Listas compartilhadas e convites**.
-3. Informe o nome da lista, seu nome no histórico e selecione as tarefas.
-4. Toque em **Criar lista com tarefas selecionadas**.
-5. Informe o participante e escolha **Visualização** ou **Editar e concluir**.
-6. Toque em **Gerar convite / enviar e-mail** e compartilhe o link individual. O envio por e-mail exige SMTP configurado pelo responsável pelo servidor.
+Em **Foco → Preferências**, personalize:
+- **Tema de cores:** *Arcano*, *Floresta* ou *Oceano*.
+- **Modo noturno:** *Desativado*, *Ativado* ou *Por horário* (ajustando hora de início e fim para ativação automática).
+- **Densidade de informação:** *Confortável* ou *Compacta*.
+- **Layout inicial:** *Lista*, *Kanban* ou *Matriz*.
+- **Ritmo e metas:** Nível de energia atual (*Inferir por horário e histórico*, *Baixa*, *Média*, *Alta*), contexto atual, meta mínima diária, duração do foco/pausa e cronômetro automático.
 
-### Participar
+---
 
-1. Abra **Listas compartilhadas e convites**.
-2. Cole o link recebido em **Link de convite recebido** e toque em **Abrir convite**.
-3. Consulte a lista ou seu calendário. Com permissão de edição, altere/conclua tarefas e publique comentários.
-4. Use **Baixar anexos desta lista** para disponibilizar os arquivos no dispositivo.
+## 11. Sincronização e backup
 
-As listas contêm cópias independentes das tarefas pessoais. Alterar uma tarefa pessoal não atualiza automaticamente sua cópia compartilhada. Edições compartilhadas exigem conexão; o conteúdo já carregado pode ser consultado em cache.
+1. Abra **Foco → Nuvem**.
+2. Informe a **URL HTTPS do servidor**, o **Token de acesso** (mínimo 32 caracteres) e a **Senha de criptografia** (mínimo 12 caracteres).
+3. Toque em **Conectar e sincronizar**. O aplicativo sincroniza automaticamente ao reconectar à internet, ao voltar ao foco e durante o uso, mantendo um backup diário criptografado no servidor.
+4. Para restaurar uma cópia anterior, toque em **Consultar backups diários** e selecione a data desejada. Conflitos entre edições simultâneas preservam ambas as versões para recuperação com 1 toque.
 
-O proprietário pode alterar permissões ou revogar acesso. Cada link identifica um participante; compartilhe-o apenas com seu destinatário. A colaboração é cifrada no servidor, mas não usa criptografia ponta a ponta.
+---
 
-## 12. Dúvidas e solução de problemas
+## 12. Listas compartilhadas e equipe
+
+1. Após conectar seu servidor em **Nuvem**, abra **Mais → Listas compartilhadas e convites**.
+2. Selecione as tarefas, informe o nome da lista e seu nome de autor e toque em **Criar lista com tarefas selecionadas**.
+3. Para convidar familiares ou colegas de equipe, informe nome, e-mail opcional e a permissão (**Visualização** ou **Editar e concluir**) e gere o convite.
+4. Para entrar em uma lista, cole o link ou código de convite em **Link de convite recebido** e toque em **Abrir convite**.
+5. Em **Dependências e responsáveis**, atribua subtarefas da tarefa mestre a qualquer membro editor da equipe. O membro atribuído recebe aviso em tempo real na lista, notificação local e notificação push FCM (ao ativar **Ativar avisos de atribuição neste dispositivo**).
+6. Acompanhe os comentários da equipe e o **Histórico de alterações** completo mostrando quem criou, editou ou concluiu cada item.
+
+---
+
+## 13. Dúvidas e solução de problemas
 
 | Situação | O que fazer |
 | --- | --- |
-| Uma tarefa não aparece | Limpe filtros; confira Hoje, prazo, pasta, projeto e Arquivo. |
-| Uma alteração não foi salva | Confira a mensagem no formulário, corrija os campos e toque em salvar novamente. |
-| Não consigo arrastar no Kanban | Use os botões de mudança de estado dos cartões. |
-| O ditado não funciona | Confira a permissão do microfone e o serviço de reconhecimento de fala. Se o modo no dispositivo não estiver disponível, desative essa opção e tente com internet. |
-| Um lembrete não chega | Confira prazo futuro, minutos de antecedência, permissão de notificações e restrições de bateria. Push exige configuração do serviço. |
-| O lembrete por local não funciona | Confira GPS, permissão em segundo plano e autorização de geofences nas Preferências. |
-| Não Perturbe não é ativado | Autorize o acesso nas configurações Android e confirme que instalou o APK atualizado. |
-| A sincronização falha | Confira internet, URL HTTPS, token, senha e disponibilidade do servidor com o responsável. |
-| O convite não permite edição | Solicite ao proprietário a permissão Editar e concluir; confira também a conexão. |
-| O convite não chegou por e-mail | Peça o link diretamente e solicite ao responsável verificar o serviço SMTP. |
-| Um anexo compartilhado não abre | Use Baixar anexos desta lista; o proprietário pode reenviar anexos locais pendentes. |
+| Uma tarefa não aparece | Toque em **Limpar** na barra de filtros; confira a aba *Hoje*, a pasta selecionada e **Mais → Arquivo**. |
+| Uma tarefa não pode ser iniciada ou concluída | Verifique em **Dependências e planejamento** se ela possui tarefas predecessoras ainda pendentes. |
+| Como arrastar cartões no Quadro Kanban | Arraste pela barra superior do cartão (**`⠿ Arrastar [Título]`**) até o cabeçalho da coluna desejada (*A fazer*, *Em andamento* ou *Concluído*). |
+| O ditado por voz não funciona | Verifique a permissão do microfone e a disponibilidade do reconhecimento de fala do Google no Android. |
+| Um lembrete ou push não chega | Confira prazo futuro, permissão de notificações, registro do Project ID EAS em Preferências e conexão com o servidor. |
+| O Não Perturbe não ativa no Foco Profundo | Toque em **Abrir API Não Perturbe do Android**, conceda a permissão ao Grimório nas configurações do sistema e tente novamente. |
 
-Ao comunicar um problema, informe a versão do Android, a ação realizada e a mensagem exibida. Não envie senha de criptografia, token ou links de convite em relatos públicos.
-
-Para consultar as funcionalidades planejadas e os limites de validação da versão, veja o [Product Backlog](PRODUCT-BACKLOG.md) e a [Análise de requisitos](ANALISE-REQUISITOS.md). A configuração técnica está na [Arquitetura](ARCHITECTURE.md).
-## Novidades da Sprint 3
-
-As ferramentas novas ficam em **Mais → Relatórios, planejamento, importação e apresentação**. Dependências e prioridade relativa ficam na edição da tarefa; responsáveis, nas listas compartilhadas. O Quadro permite arrastar pela alça `⠿` até o cabeçalho de destino. O widget Android requer reinstalar uma versão recompilada.
-
-Consulte [Sprint 3](SPRINT-3.md) para exemplos de CSV, conexão Google Tasks, cronogramas, slides, imagens e limites atuais.
-
-## Sua jornada arcana: XP, níveis e insígnias
-
-Na lista de rituais e em **Foco**, o cartão **Sua jornada arcana** mostra experiência, nível e meta diária. Toque em **Como ganhar XP?** para ver regras, exemplos e requisitos das três insígnias.
-
-Concluir uma tarefa rende **10 XP**, com **+10 XP** por prioridade Alta e **+5 XP** por retomada após o prazo. A cada **100 XP**, você sobe um nível, começando no nível 1. A tela de conclusão detalha a recompensa prevista antes da confirmação. Meta diária conta conclusões feitas hoje e não concede XP extra.
-
-As insígnias são **Primeiro ritual** (1 conclusão), **Constância** (10 conclusões) e **Mestre do foco** (500 XP). Reabrir ou excluir tarefas recalcula os pontos; arquivar os mantém. Nenhuma ferramenta depende do seu nível. Mais detalhes e propostas em [UI arcana](UI-ARCANA.md).
-# Palavras do Grimório: guia rápido
-
-Os nomes arcanos acompanham funções comuns. Você pode consultar **Mais → Guia de palavras e símbolos** a qualquer momento; as telas também explicam seus termos.
-
-| Nome na interface | Significado |
-| --- | --- |
-| Ritual | Tarefa que você quer realizar. |
-| Capítulo | Projeto que reúne tarefas. |
-| Sigilo | Símbolo escolhido para identificar um projeto; o anel mostra seu progresso. |
-| Selo de conclusão | Marca visual de tarefa concluída; uma ocorrência pulada tem outro rótulo. |
-| Santuário | Área de foco e cronômetros. Pomodoro é uma sessão com duração definida, seguida de pausa. |
-| Escriba | Assistente local de captura por texto e voz, que prepara um rascunho. |
-| Observatório | Relatórios de produtividade com seus dados registrados. |
-| Crônicas | Histórico e arquivo, em áreas separadas. Arquivar não significa concluir. |
-| Fórmula | Modelo reutilizável que cria uma tarefa para hoje com passos reiniciados. |
-| Reserva de energia | Comparação de esforço estimado com tempo disponível, em minutos. |
-| Encadeamento | Dependências: tarefas que precisam terminar antes de outras. |
-| Pergaminho compartilhável | Imagem da lista de tarefas para compartilhar. |
-| XP / insígnia | Pontos de experiência / marca de progresso. Consulte “Como ganhar XP?” na jornada. |
-
-**Para começar:** toque em **Nova tarefa**, informe o título e salve. Use **Foco** para trabalhar com um cronômetro. Encerrar uma sessão registra tempo; concluir a tarefa é uma ação separada. Os nomes temáticos não exigem etapas adicionais.
+Para consultar o mapeamento completo das histórias e requisitos técnicos, veja o [Product Backlog](PRODUCT-BACKLOG.md), a [Análise de requisitos](ANALISE-REQUISITOS.md) e a [Arquitetura](ARCHITECTURE.md).

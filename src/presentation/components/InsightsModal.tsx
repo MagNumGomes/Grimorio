@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Rect } from 'react-native-svg';
 import { captureRef } from 'react-native-view-shot';
@@ -11,11 +11,12 @@ import { useColors } from '../theme/ThemeProvider';
 import type { useTasks } from '../hooks/useTasks';
 import type { CreateTaskDTO } from '../../domain/entities/task';
 import { productivityReport } from '../../domain/services/reports';
-import { delegationSuggestions, planSchedule } from '../../domain/services/scheduling';
+import { delegationSuggestions, inferContactsFromHistory, planSchedule } from '../../domain/services/scheduling';
 import { parseTaskImport } from '../../domain/services/taskImport';
 import { taskRepository } from '../../infrastructure/repositories/taskRepository';
 import { readBusyIntervals } from '../../infrastructure/device/planningCalendar';
-import { syncGoogleTasks } from '../../infrastructure/sync/googleTasks';
+import { getGoogleTasksConfig, saveGoogleTasksConfig, syncGoogleTasks } from '../../infrastructure/sync/googleTasks';
+import { allCachedSharedLists } from '../../infrastructure/sharing/sharingService';
 import { getTodayDateString } from '../../shared/utils/dateUtils';
 import { isValidDateFormat } from '../../domain/services/taskValidation';
 import { DateTimeField } from './DateTimeField';
@@ -34,9 +35,20 @@ export function InsightsModal({ data, onClose }: { data: ReturnType<typeof useTa
   const planRevisions = useRef<Record<string, string>>({});
   const [contacts, setContacts] = useState('');
   const [source, setSource] = useState(''), [format, setFormat] = useState<'csv' | 'text'>('csv'), [preview, setPreview] = useState<CreateTaskDTO[]>([]);
-  const [token, setToken] = useState(''), [listId, setListId] = useState('@default');
+  const [token, setToken] = useState(''), [listId, setListId] = useState('@default'), [autoGoogleSync, setAutoGoogleSync] = useState(true);
   const [slide, setSlide] = useState(0), [imagePage, setImagePage] = useState(0);
   const image = useRef<View>(null);
+  useEffect(() => {
+    void allCachedSharedLists().then(lists => {
+      const inferred = inferContactsFromHistory(data.tasks, lists);
+      if (inferred.length > 0 && !contacts.trim()) {
+        setContacts(inferred.map(c => `${c.name};${c.categories[0]};${c.availableMinutes}`).join('\n'));
+      }
+    });
+    void getGoogleTasksConfig().then(cfg => {
+      if (cfg) { setToken(cfg.token); setListId(cfg.listId); setAutoGoogleSync(cfg.autoSync); }
+    });
+  }, []);
   const run = async (fn: () => Promise<void>) => { setBusy(true); setMessage(''); try { await fn(); } catch (e) { setMessage(e instanceof Error ? e.message : 'Operação não concluída.'); } finally { setBusy(false); } };
   const heading = (value: string) => <Text style={{ color: c.ink, fontSize: 20, fontWeight: '700', marginVertical: 14 }}>{value}</Text>;
   const text = (value: string) => <Text style={{ color: c.ink, marginVertical: 6 }}>{value}</Text>;
@@ -74,7 +86,15 @@ export function InsightsModal({ data, onClose }: { data: ReturnType<typeof useTa
           {!report.categories.length && text('Nenhuma conclusão neste período.')}
           {report.categories.map(item => <View key={item.category}>{text(`${item.category}: ${item.count}`)}<Svg height={16} width="100%" viewBox="0 0 300 16" preserveAspectRatio="none"><Rect width={300} height={16} fill={c.line} /><Rect width={300 * item.count / Math.max(1, report.completed)} height={16} fill={c.plum} /></Svg></View>)}
           {heading('Análise de atrasos')}{Object.entries(report.reasons).map(([reason, count]) => <View key={reason}>{text(`${reason}: ${count}`)}</View>)}
-          {text('Motivos são informados na edição da tarefa. Ausência de registro não implica uma causa automática.')}
+          {Object.keys(report.patterns).length > 0 && <>
+            {heading('Padrões identificados automaticamente')}
+            {Object.entries(report.patterns).map(([pattern, count]) => <View key={pattern}>{text(`• ${pattern}: ${count}`)}</View>)}
+          </>}
+          {report.suggestions.length > 0 && <>
+            {heading('Sugestões de melhoria na gestão')}
+            {report.suggestions.map((suggestion, idx) => <View key={idx}>{text(`✦ ${suggestion}`)}</View>)}
+          </>}
+          {text('Motivos também podem ser declarados na edição da tarefa; padrões estruturais (subtarefas, prioridade, esforço e dependências) são diagnosticados automaticamente.')}
         </>}
       </>}
       {tab === 'planning' && <>
@@ -92,8 +112,18 @@ export function InsightsModal({ data, onClose }: { data: ReturnType<typeof useTa
           {plan.unscheduled.map(item => <View key={item.taskId}>{text(`${data.tasks.find(t => t.id === item.taskId)?.title}: ${item.reason}`)}</View>)}
           <Action label="Salvar horários planejados" disabled={busy || !plan.slots.length} onPress={() => void run(async () => { await data.mutate(() => taskRepository.saveSchedule(plan.slots, planRevisions.current)); setMessage('Cronograma salvo nas tarefas. Os prazos foram preservados.'); setPlan(undefined); })} />
           <Field label="Contatos: nome;categoria;minutos disponíveis (um por linha)" multiline value={contacts} onChange={setContacts} />
+          <Action label="Inferir contatos do histórico e listas compartilhadas" disabled={busy} onPress={() => void run(async () => {
+            const lists = await allCachedSharedLists();
+            const inferred = inferContactsFromHistory(data.tasks, lists);
+            if (!inferred.length) { setMessage('Nenhum contato encontrado no histórico de comentários ou listas compartilhadas. Informe manualmente acima.'); return; }
+            setContacts(inferred.map(c => `${c.name};${c.categories[0]};${c.availableMinutes}`).join('\n'));
+            setMessage(`${inferred.length} contato(s) inferido(s) do histórico.`);
+          })} />
           <Action label="Sugerir delegação para reduzir excesso" disabled={busy} onPress={() => void run(async () => {
-            const candidates = contacts.split('\n').filter(s => s.trim()).map(line => { const [name, category, minutes] = line.split(';').map(s => s.trim()); if (!name || !category || !Number.isFinite(Number(minutes)) || Number(minutes) <= 0) throw new Error('Use nome;categoria;minutos positivos em cada linha.'); return { name, categories: [category], availableMinutes: Number(minutes) }; });
+            const lists = await allCachedSharedLists();
+            const candidates = contacts.trim()
+              ? contacts.split('\n').filter(s => s.trim()).map(line => { const [name, category, minutes] = line.split(';').map(s => s.trim()); if (!name || !category || !Number.isFinite(Number(minutes)) || Number(minutes) <= 0) throw new Error('Use nome;categoria;minutos positivos em cada linha.'); return { name, categories: [category], availableMinutes: Number(minutes) }; })
+              : inferContactsFromHistory(data.tasks, lists);
             const suggestions = delegationSuggestions(data.tasks, candidates, plan.overload);
             setMessage(suggestions.map(s => `${data.tasks.find(t => t.id === s.taskId)?.title} → ${s.contact}: ${s.reason}`).join('\n') || 'Sem sugestão compatível. Confira excesso, categorias e disponibilidade.');
           })} />
@@ -113,11 +143,12 @@ export function InsightsModal({ data, onClose }: { data: ReturnType<typeof useTa
         <Action label="Validar e visualizar" disabled={busy} onPress={() => void run(async () => { setPreview([]); const result = parseTaskImport(source, format); if (result.errors.length) throw new Error(result.errors.join('\n')); setPreview(result.tasks); setMessage(`${result.tasks.length} tarefas válidas. Revise antes de importar.`); })} />
         {preview.map((t, index) => <View key={index}>{text(`${t.title} · ${t.category} · ${t.estimatedMinutes} min · ${t.dueDate || 'Sem prazo'}`)}</View>)}
         <Action label="Confirmar importação" disabled={busy || !preview.length} onPress={() => void run(async () => { await data.mutate(() => taskRepository.importTasks(preview)); setPreview([]); setSource(''); setMessage('Importação concluída. Pode ser desfeita em uma ação.'); })} />
-        <FormSection title="Google Tasks" description="Conectar uma lista externa com token OAuth">
-        {text('Informe um access token OAuth do Google com escopo https://www.googleapis.com/auth/tasks. Ele fica apenas nesta sessão. Importa a lista e exporta tarefas do filtro atual; sincronizações seguintes atualizam os vínculos existentes. Conflitos são preservados para revisão.')}
+        <FormSection title="Google Tasks" description="Sincronização automática e manual com lista externa">
+        {text('Informe um access token OAuth do Google com escopo https://www.googleapis.com/auth/tasks. Quando a sincronização automática está ativa, o Grimório sincroniza ao iniciar e retornar ao aplicativo. Conflitos são preservados para revisão.')}
         <TextInput accessibilityLabel="Token OAuth do Google" secureTextEntry autoCapitalize="none" autoCorrect={false} value={token} onChangeText={setToken} placeholder="Access token OAuth" placeholderTextColor={c.muted} style={{ color: c.ink, borderWidth: 1, borderColor: c.line, padding: 12 }} />
         <Field label="ID da lista Google" value={listId} onChange={setListId} />
-        <Action label="Sincronizar Google Tasks" disabled={busy || !token.trim()} onPress={() => void run(async () => { try { const result = await syncGoogleTasks(token, listId, selected.map(t => t.id)); setMessage(`${result.imported} recebidas · ${result.exported} enviadas\n${result.conflicts.join('\n')}`); } finally { await data.refresh(); } })} />
+        <Action label={`Sincronização automática com Google Tasks: ${autoGoogleSync ? 'ativada' : 'desativada'}`} selected={autoGoogleSync} onPress={() => setAutoGoogleSync(!autoGoogleSync)} />
+        <Action label="Sincronizar e salvar configuração Google Tasks" disabled={busy || !token.trim()} onPress={() => void run(async () => { try { await saveGoogleTasksConfig({ token: token.trim(), listId: listId.trim() || '@default', autoSync: autoGoogleSync }); const result = await syncGoogleTasks(token, listId, selected.map(t => t.id)); setMessage(`${result.imported} recebidas · ${result.exported} enviadas\n${result.conflicts.join('\n')}`); } finally { await data.refresh(); } })} />
         </FormSection>
       </>}
       {tab === 'slides' && <>

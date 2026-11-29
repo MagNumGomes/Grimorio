@@ -54,7 +54,21 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
   const [sharing, setSharing] = useState<{ selectedIds: string[]; invitation?: string } | null>(null);
   const [initialValues, setInitialValues] = useState<CreateTaskDTO>();
   useEffect(() => {
-    const receive = ({ url }: { url: string }) => { if (url.includes('#invite=')) setSharing({ selectedIds: [], invitation: url }); else if (url.startsWith('grimorio://capture')) setCaptureOpen(true); };
+    const receive = ({ url }: { url: string }) => {
+      if (url.includes('#invite=')) {
+        setSharing({ selectedIds: [], invitation: url });
+      } else if (url.startsWith('grimorio://capture')) {
+        if (url.includes('quick=1')) {
+          const title = `Tarefa rápida · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+          void data.createTask({ title, dueDate: getTodayDateString(), priority: 'Média', category: 'Outros', estimatedMinutes: 15 }).then(created => {
+            setMessage(`Tarefa rápida "${created.title}" adicionada com 1 toque!`);
+            openEdit(created);
+          }).catch(() => setCaptureOpen(true));
+        } else {
+          setCaptureOpen(true);
+        }
+      }
+    };
     void Linking.getInitialURL().then(url => { if (url) receive({ url }); });
     const subscription = Linking.addEventListener('url', receive); return () => subscription.remove();
   }, []);

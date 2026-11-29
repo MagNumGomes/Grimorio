@@ -21,7 +21,7 @@ index.ts → HomeScreen → useTasks → TaskRepository → AsyncStorage
 | `src/infrastructure/device` | Notificações, push, agenda, geofences e acesso ao foco profundo nativo. |
 | `src/infrastructure/attachments` e `sharing` | Arquivos locais e cliente de listas compartilhadas. |
 | `src/presentation` | Telas, componentes, hooks e temas; recebe erros e apresenta ações ao usuário. |
-| `plugins` | Plugin Expo e código Android do módulo de foco profundo. |
+| `plugins` | Plugins Expo e código Android nativo (foco profundo e widget de captura). |
 | `server` | API HTTP pessoal, backup, push, colaboração e convites por SMTP. |
 | `tests` | Domínio, infraestrutura, servidor e regressões das dependências. |
 
@@ -37,7 +37,7 @@ index.ts → HomeScreen → useTasks → TaskRepository → AsyncStorage
 ## Regras e interface
 
 - `HomeScreen`: Lista, Kanban, Matriz, Agenda, Projetos, pastas e anéis de progresso. Pastas e `KanbanBoard` usam `PanResponder`, mantendo ações por botão.
-- `InsightsModal`: relatórios SVG, planejamento por agenda, carga/delegação, importação CSV/texto, Google Tasks, slides e captura PNG. Regras isoladas em `reports`, `scheduling`, `taskImport` e `dependencies`; detalhes em [Sprint 3](SPRINT-3.md).
+- `InsightsModal`: relatórios SVG com diagnóstico automático de padrões de atraso e sugestões de melhoria, planejamento por agenda, previsão de carga e delegação (com inferência de contatos do histórico), importação CSV/texto, sincronização automática e manual com Google Tasks, slides e captura PNG. Regras isoladas em `reports`, `scheduling`, `taskImport` e `dependencies`; detalhes na [Análise de requisitos](ANALISE-REQUISITOS.md).
 - `ProductivityModal`: foco, histórico pesquisável, modelos, metas, preferências e nuvem. Sessões calculam duração por timestamps, sem depender de JavaScript contínuo em segundo plano.
 - Busca: índice de tokens/documentos normalizados em memória, com comentários e inclusão opcional de arquivados.
 - Priorização e refinamento de esforço usam regras e histórico. O planejamento estratégico gera metas intermediárias e ações genéricas editáveis.

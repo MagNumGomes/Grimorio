@@ -250,6 +250,16 @@ export function calculatePriorityScore(task: Task, referenceDate = new Date(), c
   };
 }
 
+export function rankAboveTask(targetTask: Pick<Task, 'relativePriority'>, currentPriority = 0): number {
+  const base = targetTask.relativePriority ?? 0;
+  return Math.min(1000, Math.max(currentPriority, base + 10));
+}
+
+export function rankBelowTask(targetTask: Pick<Task, 'relativePriority'>, currentPriority = 0): number {
+  const base = targetTask.relativePriority ?? 0;
+  return Math.max(-1000, Math.min(currentPriority, base - 10));
+}
+
 export function suggestTaskOrder(tasks: Task[], referenceDate = new Date(), context?: PriorityContext): PrioritizedTask[] {
   const scored = tasks.map((task) => calculatePriorityScore(task, referenceDate, context));
 

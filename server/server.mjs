@@ -11,7 +11,7 @@ export async function createSyncServer({ directory, token, allowedOrigin = '', s
   if (!token || token.length < 32) throw new Error('GRIMORIO_TOKEN deve ter pelo menos 32 caracteres.');
   await mkdir(join(directory, 'backups'), { recursive: true });
   await mkdir(join(directory, 'blobs'), { recursive: true });
-  const collaboration = await createCollaboration({ directory, ownerToken: token, publicAppUrl, sendInvitation });
+  const collaboration = await createCollaboration({ directory, ownerToken: token, publicAppUrl, sendInvitation, sendPush });
   const load = async (name, fallback) => { try { return JSON.parse(await readFile(join(directory, name), 'utf8')); } catch (e) { if (e.code === 'ENOENT') return fallback; throw e; } };
   let state = await load('state.json', { revision: 0, document: null });
   let reminders = await load('reminders.json', []);
@@ -91,10 +91,10 @@ export async function createSyncServer({ directory, token, allowedOrigin = '', s
   return server;
 }
 function validEnvelope(d) { return d && d.version === 1 && /^[a-f0-9]{32}$/.test(d.salt) && /^[a-f0-9]{24}$/.test(d.nonce) && typeof d.ciphertext === 'string' && d.ciphertext.length >= 32 && d.ciphertext.length % 2 === 0 && /^[a-f0-9]+$/.test(d.ciphertext); }
-export async function defaultSendPush(token) {
+export async function defaultSendPush(token, message = 'Um ritual está chegando ao prazo.') {
   const headers = { 'Content-Type': 'application/json' };
   if (process.env.EXPO_ACCESS_TOKEN) headers.Authorization = `Bearer ${process.env.EXPO_ACCESS_TOKEN}`;
-  const response = await fetch('https://exp.host/--/api/v2/push/send', { method: 'POST', headers, body: JSON.stringify({ to: token, title: 'Grimório', body: 'Um ritual está chegando ao prazo.', sound: 'default', channelId: 'rituals' }), signal: AbortSignal.timeout(15000) });
+  const response = await fetch('https://exp.host/--/api/v2/push/send', { method: 'POST', headers, body: JSON.stringify({ to: token, title: 'Grimório', body: message, sound: 'default', channelId: 'rituals' }), signal: AbortSignal.timeout(15000) });
   const result = await response.json(); if (!response.ok || result.data?.status !== 'ok') throw new Error('O serviço de push rejeitou a notificação.');
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

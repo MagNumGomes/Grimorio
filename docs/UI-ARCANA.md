@@ -1,90 +1,51 @@
-# Direção visual — um grimório que ajuda a agir
+# Identidade Visual e UI Arcana — Grimório
 
-## Tematização de escopo preservado — branch dev
+Este documento descreve a direção visual, o vocabulário temático, as regras de gamificação (XP, níveis e insígnias) e as diretrizes de acessibilidade da interface do **Grimório**.
 
-O projeto anterior à tematização foi publicado em `dev` no commit `d2aeffd`. Esta etapa aplica a identidade de livro arcano aos recursos existentes, sem alterar regras de tarefas, XP, modelos ou sincronização.
+## 1. Conceito Visual e Temas
 
-### Entregue
+- **Pergaminho e tinta violeta (Tema Arcano):** Superfícies claras quentes (`paper` e `cardPaper`), cabeçalhos serifados (`arcaneTitleFont`), linhas divisórias douradas e texto de alta legibilidade em fonte de sistema.
+- **Temas adicionais e Modo Noturno:** Suporte completo aos temas **Arcano**, **Floresta** e **Oceano**, combinados com **Modo Noturno** manual ou automático por faixa de horário (convertendo superfícies para tons escuros profundos e texto claro para reduzir a fadiga ocular).
+- **Densidade e Layout:** Alternância entre densidades *Confortável* e *Compacta*, e escolha do layout inicial entre *Lista*, *Kanban* e *Matriz de Eisenhower*.
+- **Ornamentos e Sigilos Vetoriais:** Ornamentos em SVG (`ArcaneSigil` e `ProgressRing`) renderizados nativamente sem depender de downloads externos. Elementos puramente decorativos são marcados com `accessible={false}` para não poluir leitores de tela.
 
-- Vocabulário centralizado em `ArcaneLanguage.tsx`, com nome funcional e explicação contextual. Guia acessível em **Mais → Guia de palavras e símbolos**.
-- Navegação **Tarefas** e ação **Nova tarefa**, mantendo **Rituais · Tarefas** no título. Verbos dos controles continuam funcionais.
-- Selo de conclusão com texto no cartão; ocorrência pulada identificada separadamente.
-- Projetos apresentados como capítulos. O símbolo escolhido no cadastro é o sigilo e recebe um anel proporcional ao progresso, com percentual explícito.
-- Santuário de foco com círculo de tempo restante derivado do cronômetro existente. Cronômetros livres mostram tempo decorrido, sem percentual artificial. A explicação diferencia encerrar sessão de concluir tarefa.
-- Escriba com explicação da captura local e do rascunho; fórmulas explicadas como modelos de tarefas, preservando criação direta.
-- Observatório com explicação dos relatórios; reserva de energia com comparação numérica de carga e disponibilidade e barra de ocupação.
-- Crônicas com distinção explícita entre histórico de realizações e arquivo de tarefas.
-- Pergaminho compartilhável com borda, selo decorativo e estados legíveis.
-- Dependências explicadas na edição, com nomes das tarefas pendentes.
+## 2. Vocabulário Arcano e Guia Integrado
 
-### Limites e requisitos
+O vocabulário temático é centralizado em `src/presentation/components/ArcaneLanguage.tsx`, sempre acompanhando o termo funcional claro para que novos usuários compreendam imediatamente cada tela. O guia completo fica disponível no aplicativo em **Mais → Guia de palavras e símbolos**:
 
-Esta entrega é de apresentação e orientação. As lacunas funcionais do Sprint 3 continuam registradas em `SPRINT-3.md` e `ANALISE-REQUISITOS.md`: autenticação/sincronização automática Google, inferência de atrasos, delegação histórica, prioridades par a par, planejamento automático e captura direta pelo widget, entre outras aceitações pendentes. A tematização não representa conclusão dessas lacunas.
-
-Não foram incorporadas novas regras de recompensa, familiar, personalização do livro, áudio ambiente ou novos fluxos diários. Os elementos adicionados são estáticos, sem animação contínua ou manutenção da tela ligada.
-
-### Verificação
-
-Tipagem e 82 testes aprovados por `npm run check`; exportação web aprovada. Navegação no preview confirmou o menu Mais e a abertura do guia, além dos rótulos funcionais e selo da tarefa concluída na árvore de acessibilidade. Validação visual integral, TalkBack, fontes ampliadas e interação Android continuam pendentes no aparelho.
-
-## Aplicado
-
-- **Pergaminho e tinta violeta:** superfícies claras quentes, cabeçalhos serifados, linhas douradas e texto de leitura em fonte de sistema. Modo noturno com superfícies ameixa e texto claro.
-- **Selos arcanos:** ornamento vetorial de lua, círculos e estrela no resumo do dia, na jornada e na conclusão. Sem downloads de fontes ou imagens; ornamentos não recebem foco de acessibilidade.
-- **Hierarquia:** “O capítulo de hoje” apresenta os prazos do dia; “Sua jornada arcana” apresenta experiência e conclusões. Os dois indicadores têm rótulos distintos para evitar confundir prazo com data de conclusão.
-- **Cartões de rituais:** bordas de pergaminho, lombada violeta, vermelho para atraso e verde para conclusão. Estados continuam identificados por texto e ações.
-- **Jornada visível:** nível, XP total, progresso até o próximo nível, meta diária e guia expansível na lista e na área de Foco.
-- **Recompensa compreensível:** a confirmação da tarefa mostra os pontos previstos e a origem de cada bônus antes de salvar.
-
-## Regras explicadas na interface
-
-| Ação / marco | Resultado atual |
+| Termo Temático | Função no Aplicativo |
 | --- | --- |
-| Concluir tarefa | 10 XP |
-| Prioridade Alta | +10 XP |
-| Concluir após o prazo | +5 XP de retomada |
-| A cada 100 XP | +1 nível; início no nível 1 |
-| Primeira tarefa concluída | Insígnia Primeiro ritual |
-| 10 tarefas concluídas | Insígnia Constância |
-| 500 XP | Insígnia Mestre do foco |
+| **Rituais · Tarefas** | Atividades com prazo, prioridade, esforço estimado e subtarefas opcionais. |
+| **Capítulos · Projetos** | Agrupamentos de tarefas com objetivo comum, cor e anel de progresso. |
+| **Sigilo** | Símbolo visual de um projeto exibido no centro do seu anel de conclusão. |
+| **Santuário · Foco** | Espaço de concentração com cronômetro Pomodoro, pausas, tela cheia e foco profundo. |
+| **Escriba · Captura** | Assistente local por voz ou linguagem natural que interpreta datas e sugere subtarefas. |
+| **Observatório · Relatórios** | Painel de gráficos semanais/mensais em SVG e diagnóstico automático de atrasos. |
+| **Crônicas · Histórico e Arquivo** | Registros duráveis de tarefas concluídas/sessões de tempo e acervo de itens arquivados. |
+| **Fórmulas · Modelos** | Modelos reutilizáveis instanciados com um único toque. |
+| **Reserva de energia · Carga** | Comparação entre o esforço total das tarefas pendentes e o tempo disponível na agenda. |
+| **Encadeamento · Dependências** | Relação de precedência em que uma tarefa aguarda a conclusão de outra. |
+| **Pergaminho · Imagem** | Cartão visual PNG gerado com `react-native-view-shot` para compartilhamento externo. |
 
-Meta diária conta conclusões de hoje, independentemente do prazo, e não acrescenta XP. Insígnias não desbloqueiam funcionalidades. Não há penalidade por quebrar uma sequência de dias, nem recompensa separada por subtarefa. Reabrir, excluir ou desfazer recalcula pontos; arquivar mantém. Ocorrências puladas não contam. A fonte compartilhada `completionReward` mantém o cálculo e a explicação alinhados.
+## 3. Regras de Gamificação (XP, Níveis e Insígnias)
 
-## Próximas melhorias propostas
+Na visualização de Lista e na área de Foco, o componente `ArcaneJourney` apresenta o progresso do usuário e um guia expansível (**"Como ganhar XP?"**). O cálculo é determinístico e centralizado em `completionReward` (`src/domain/services/productivity.ts`):
 
-1. **Bônus por pontualidade:** reavaliar o bônus por atraso para não premiar o adiamento; exige revisão do requisito original, que pede incentivo para tarefas atrasadas.
-2. **Celebração discreta:** pequena transição ao subir de nível, com respeito à preferência de movimento reduzido. Sem sons obrigatórios.
-3. **Acervo de conquistas durável:** separar recompensas históricas do status atual, com proteção contra ganho duplicado por reabertura. Hoje os pontos refletem tarefas atualmente concluídas.
-4. **Personalização do selo:** permitir escolher emblemas cosméticos sem bloquear ferramentas de produtividade.
+| Ação ou Marco | Recompensa |
+| --- | --- |
+| Concluir uma tarefa | **10 XP** (base) |
+| Tarefa de prioridade **Alta** | **+10 XP** (bônus de importância) |
+| Concluir tarefa que estava **atrasada** | **+5 XP** (bônus de retomada) |
+| A cada **100 XP** acumulados | **+1 Nível** (iniciando no Nível 1) |
+| 1ª tarefa concluída | Insígnia **Primeiro ritual** |
+| 10 tarefas concluídas | Insígnia **Constância · 10 rituais** |
+| 500 XP acumulados | Insígnia **Mestre do foco** |
 
-Esses quatro itens são propostas, não funcionalidades entregues nesta atualização.
+- **Distinção entre Pontos de Prioridade e XP:** A pontuação de 0 a 100 exibida no selo `PriorityScoreBadge` serve exclusivamente para ordenar a lista sugerida de tarefas e **não é XP**.
+- **Meta Diária:** Monitora a quantidade mínima de tarefas concluídas no dia atual, incentivando o hábito diário sem bloquear funcionalidades do aplicativo.
 
-## Verificação desta atualização
+## 4. Diretrizes de Usabilidade e Acessibilidade
 
-`npm run check` aprovado: tipagem e 82 testes. Exportação web concluída. A navegação no navegador confirmou o cartão da jornada e a expansão das regras e insígnias. Aparência final, escala de fontes e interação em Android ainda precisam de revisão no aparelho.
-
-## Revisão transversal de telas e modais
-
-Revisão de código da interface, com os seguintes ajustes aplicados:
-
-- **Estrutura comum:** conteúdo dos modais limitado a 960 px, centralizado em telas largas; abas de ferramentas permanecem fora da área de rolagem.
-- **Início e filtros:** títulos mais curtos, contagem incluindo filtros adicionais e opção de limpar datas individualmente.
-- **Foco e preferências:** jornada concentrada na seção Foco; preferências agrupadas em Aparência, Ritmo e metas, Alertas e permissões. Horários noturnos aparecem no modo automático.
-- **Histórico, metas e modelos:** tipos de sessão e períodos em português, explicação das barras de duração e orientação quando não há registros ou modelos.
-- **Relatórios e planejamento:** seletor nativo de data no Android, validação de datas e informação sobre recursos indisponíveis no preview web. Google Tasks e exportação de imagem ficam em seções expansíveis.
-- **Compartilhamento:** configuração de dependências e responsáveis para uma tarefa selecionada, evitando exibir simultaneamente todas as combinações. Orientação para listas e comentários vazios.
-- **Arquivo:** busca por título.
-- **Formulários e captura:** rótulos acessíveis, estados de seleção, cabeçalhos consistentes e bloqueio da interpretação de texto vazio. Datas opcionais de subtarefas podem ser limpas.
-- **Indicadores:** anéis SVG proporcionais ao percentual; explicação explícita de que pontuação de prioridade não é XP.
-- **Consistência:** superfícies de estados vazios e mensagens usam cores do tema.
-
-### Oportunidades restantes
-
-- Validar Agenda, Kanban, matriz, cartões e formulários em telas estreitas, com fonte ampliada e teclado aberto; conferir especialmente arraste, cabeçalhos e botões fixos.
-- Avaliar busca em seletores extensos de tarefas, projetos e membros.
-- Avaliar divisão do formulário de tarefa em etapas se testes com usuários apontarem dificuldade apesar das seções expansíveis.
-- Revisar contraste e foco de teclado em todas as combinações de tema, além de leitura por TalkBack.
-
-### Verificação da revisão transversal
-
-`npm run check` aprovado (tipagem e 82 testes) e exportação web concluída em `grimorio-ui-review`. A página inicial carregou no navegador e apresentou a árvore de acessibilidade. A tentativa de clicar pelo navegador falhou com `UnknownVizError`; portanto, esta revisão não equivale a uma validação visual/interativa completa. Android e integrações reais permanecem pendentes de validação no aparelho.
+- **Alvos de toque e leitura:** Controles interativos respeitam altura mínima de `48dp` (`minHeight: 48`), com rótulos `accessibilityRole`, `accessibilityLabel` e `accessibilityState` explícitos.
+- **Estrutura de Modais:** Conteúdo centralizado com largura máxima controlada para boa leitura tanto em celulares quanto em tablets/web, mantendo cabeçalhos (`ModalHeader`) e abas de navegação (`SectionTabs`) fixos fora da área de rolagem.
+- **Seções Expansíveis (`FormSection`):** Formulários extensos preservam o estado montado quando recolhidos, evitando perda de rascunhos ou interrupção de gravações de áudio em andamento.

@@ -21,14 +21,21 @@ async function fixture(t, options = {}) {
   return { directory, token, server, url, request, create, invite };
 }
 
-test('shared dependencies block starts and assignments notify only the selected editor', async t => {
-  const f = await fixture(t); let list = await f.create([{ title: 'Primeira' }, { title: 'Segunda', subtasks: [{ title: 'Parte' }] }]);
+test('shared dependencies block starts and assignments notify only the selected editor (including push)', async t => {
+  const pushed = [];
+  const f = await fixture(t, { sendPush: async (token, msg) => { pushed.push({ token, msg }); } });
+  let list = await f.create([{ title: 'Primeira' }, { title: 'Segunda', subtasks: [{ title: 'Parte' }] }]);
   const editor = await f.invite(list, 'editor'), viewer = await f.invite(list, 'viewer');
   const path = `/shares/${list.id}`; list = (await f.request(path)).data;
+  const reg = await f.request(`${path}/push`, { method: 'POST', credential: editor.invitation.token, body: { pushToken: 'ExpoPushToken[editor-device-1]' } });
+  assert.equal(reg.status, 200);
   const [a, b] = list.tasks;
   let response = await f.request(`${path}/tasks/${b.id}`, { method: 'PATCH', revision: list.revision, body: { predecessorIds: [a.id], subtasks: [{ ...b.subtasks[0], assigneeId: editor.memberId }] } });
   assert.equal(response.status, 200); list = response.data;
   assert.equal(list.notifications.length, 0);
+  assert.equal(pushed.length, 1);
+  assert.equal(pushed[0].token, 'ExpoPushToken[editor-device-1]');
+  assert.match(pushed[0].msg, /Subtarefa atribuída: Parte/);
   assert.equal((await f.request(path, { credential: editor.invitation.token })).data.notifications.length, 1);
   assert.equal((await f.request(path, { credential: viewer.invitation.token })).data.notifications.length, 0);
   assert.equal((await f.request(`${path}/tasks/${b.id}`, { method: 'PATCH', revision: list.revision, body: { status: 'in_progress' } })).status, 409);

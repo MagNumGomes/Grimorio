@@ -37,7 +37,7 @@ export function sharedTask(input, previous) {
   return task;
 }
 
-export async function createCollaboration({ directory, ownerToken, publicAppUrl = '', sendInvitation }) {
+export async function createCollaboration({ directory, ownerToken, publicAppUrl = '', sendInvitation, sendPush }) {
   await mkdir(join(directory, 'shared-files'), { recursive: true });
   const key = createHash('sha256').update(`grimorio-shared-v1:${ownerToken}`).digest();
   const encrypt = data => { const nonce = randomBytes(12), cipher = createCipheriv('aes-256-gcm', key, nonce); const ciphertext = Buffer.concat([cipher.update(JSON.stringify(data), 'utf8'), cipher.final()]); return JSON.stringify({ nonce: nonce.toString('hex'), tag: cipher.getAuthTag().toString('hex'), ciphertext: ciphertext.toString('base64') }); };
@@ -71,8 +71,11 @@ export async function createCollaboration({ directory, ownerToken, publicAppUrl 
       if (sub.assigneeId && sub.assigneeId !== 'owner' && !share.members.some(m => m.id === sub.assigneeId && !m.revoked && m.role === 'editor')) fail(400, 'Responsável deve ser um participante com permissão de edição.');
       if (sub.assigneeId && previous?.subtasks.find(s => s.id === sub.id)?.assigneeId !== sub.assigneeId) {
         share.notifications ??= [];
-        share.notifications.push({ id: randomUUID(), memberId: sub.assigneeId, taskId: task.id, text: `Subtarefa atribuída: ${sub.title}`, at: new Date().toISOString() });
+        const textMsg = `Subtarefa atribuída: ${sub.title}`;
+        share.notifications.push({ id: randomUUID(), memberId: sub.assigneeId, taskId: task.id, text: textMsg, at: new Date().toISOString() });
         share.notifications = share.notifications.slice(-1000);
+        const targetToken = sub.assigneeId === 'owner' ? share.ownerPushToken : share.members.find(m => m.id === sub.assigneeId)?.pushToken;
+        if (targetToken && sendPush) void Promise.resolve(sendPush(targetToken, textMsg)).catch(() => {});
       }
     }
   };
@@ -161,6 +164,14 @@ export async function createCollaboration({ directory, ownerToken, publicAppUrl 
         requireOwner(actor); const member = share.members.find(m => m.id === parts[3]); if (!member) fail(404, 'Participante não encontrado.');
         if (!body || Object.keys(body).some(k => !['role', 'revoked'].includes(k)) || (body.role !== undefined && !['viewer', 'editor'].includes(body.role)) || (body.revoked !== undefined && typeof body.revoked !== 'boolean')) fail(400, 'Permissão inválida.');
         Object.assign(member, body); return reply(200, await commit(share, actor, 'permission_changed', undefined, { memberId: member.id, role: member.role, revoked: member.revoked }));
+      }
+      if (parts[2] === 'push' && parts.length === 3 && req.method === 'POST') {
+        if (typeof body?.pushToken !== 'string' || !/^(ExponentPushToken|ExpoPushToken)\[[\w-]+\]$/.test(body.pushToken)) fail(400, 'Token de push inválido.');
+        if (actor.id === 'owner') share.ownerPushToken = body.pushToken;
+        else { const member = share.members.find(m => m.id === actor.id); if (member) member.pushToken = body.pushToken; }
+        const next = [...shares.filter(s => s.id !== share.id), share];
+        await saveEncrypted(join(directory, 'shares.enc'), next); shares = next;
+        return reply(200, { registered: true });
       }
       requireEdit(actor); revision(req, share);
       if (parts[2] === 'tasks' && parts.length === 3 && req.method === 'POST') {

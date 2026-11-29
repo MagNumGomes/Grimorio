@@ -4,7 +4,7 @@ import { MobileModal as Modal, ModalHeader } from './MobileModal';
 import type { Task, CreateTaskDTO, UpdateTaskDTO } from '../../domain/entities/task';
 import type { SharedAccess, ShareSummary } from '../../domain/entities/sharing';
 import { parseSharedList } from '../../domain/services/sharing';
-import { createSharedList, createSharedTask, downloadSharedAttachments, forgetInvitation, invitationLink, ownedShares, ownerConnection, parseInvitation, readSharedList, rememberInvitation, savedInvitations, shareInvitationLink, sharingRequest, updateSharedTask, uploadSharedAttachments } from '../../infrastructure/sharing/sharingService';
+import { createSharedList, createSharedTask, downloadSharedAttachments, forgetInvitation, invitationLink, ownedShares, ownerConnection, parseInvitation, readSharedList, registerSharedPushToken, rememberInvitation, savedInvitations, shareInvitationLink, sharingRequest, updateSharedTask, uploadSharedAttachments } from '../../infrastructure/sharing/sharingService';
 import { useSharedList } from '../hooks/useSharedList';
 import { useColors } from '../theme/ThemeProvider';
 import { Action, Choices, Field } from './ProductivityControls';
@@ -71,7 +71,7 @@ export function SharingModal({ tasks, selectedIds, initialInvitation = '', onClo
           </View>}
         </FormSection>}
         <Action label={showCalendar ? 'Ver lista de tarefas' : 'Ver calendário compartilhado'} onPress={() => setShowCalendar(!showCalendar)} />
-        <Action label="Ativar avisos de atribuição neste dispositivo" disabled={busy} onPress={() => void run(requestNotifications, 'Avisos ativados. As atribuições são recebidas enquanto esta lista está aberta e na próxima abertura.')} />
+        <Action label="Ativar avisos de atribuição neste dispositivo" disabled={busy} onPress={() => void run(async () => { await requestNotifications(); const pushed = await registerSharedPushToken(access); setMessage(pushed ? 'Avisos locais e push em segundo plano ativados para atribuições.' : 'Avisos locais ativados. Registre também o push FCM em Foco → Preferências para receber com o app fechado.'); })} />
         {canEdit && <Action label="+ Tarefa compartilhada" onPress={() => setEdit({ task: null, revision: list.revision })} />}
         {showCalendar ? <TaskCalendar tasks={list.tasks} renderTask={renderTask} onCreate={canEdit ? date => setEdit({ task: null, revision: list.revision, initialValues: { title: '', priority: 'Média', category: 'Outros', estimatedMinutes: 30, dueDate: date } }) : undefined} /> : list.tasks.map(task => <View key={task.id}>{renderTask(task)}</View>)}
         <Action label="Baixar anexos desta lista" disabled={busy || !shared.online} onPress={() => void run(() => downloadSharedAttachments(access, list), 'Anexos disponíveis neste dispositivo.')} />

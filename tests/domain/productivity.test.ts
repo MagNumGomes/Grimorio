@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nextOccurrence } from '../../src/domain/services/recurrence';
-import { achievements, completionReward, goalProgress, inferEnergy, sessionMinutes, suggestReminderTime, refineEstimateFromHistory, generateGoalBreakdownPlan } from '../../src/domain/services/productivity';
+import { achievements, arcaneTitleForLevel, completionReward, formatShareableScore, goalProgress, inferEnergy, sessionMinutes, suggestReminderTime, refineEstimateFromHistory, generateGoalBreakdownPlan } from '../../src/domain/services/productivity';
 import { calculatePriorityScore } from '../../src/domain/services/prioritization';
 import { filterTasks, buildTaskSearchIndex, searchTasksWithIndex } from '../../src/domain/services/taskFiltering';
 import { validateCreateTaskInput } from '../../src/domain/services/taskValidation';
@@ -128,4 +128,34 @@ test('Extended runtime validation rejects malformed rules, reminders and metadat
   for (const patch of [{ recurrence: { frequency: 'daily', interval: 0 } }, { energy: 'invalid' }, { reminderMinutes: [-1] }, { reminderMinutes: [10, 10] }, { actualMinutes: NaN }, { difficulty: 6 }, { tags: [{ name: 'X', color: 'red' }] }, { projectIds: ['a', 'a'] }, { locationReminder: { latitude: 91, longitude: 0, radius: 10, label: '' } }]) {
     assert.equal(validateCreateTaskInput({ ...task, ...patch } as never).isValid, false);
   }
+});
+
+test('Arcane rank titles, streak days, 5 badges and shareable score format include user name and level', () => {
+  assert.equal(arcaneTitleForLevel(1), 'Iniciado do Grimório');
+  assert.equal(arcaneTitleForLevel(2), 'Aprendiz dos Rituais');
+  assert.equal(arcaneTitleForLevel(3), 'Escriba da Ordem');
+  assert.equal(arcaneTitleForLevel(5), 'Guardião do Santuário');
+  assert.equal(arcaneTitleForLevel(8), 'Mestre Arcano');
+  assert.equal(arcaneTitleForLevel(10), 'Arquimago do Tempo');
+
+  const baseTask = getInitialSeedTasks()[0];
+  const tasks = Array.from({ length: 10 }, (_, i) => ({
+    ...baseTask,
+    id: `t-${i}`,
+    status: 'done' as const,
+    priority: 'Alta' as const,
+    dueDate: '2026-10-20',
+    completedAt: i < 5 ? '2026-10-18T10:00:00.000Z' : '2026-10-17T10:00:00.000Z',
+  }));
+  const stats = achievements(tasks, new Date('2026-10-18T12:00:00.000Z'));
+  assert.equal(stats.level, 3);
+  assert.equal(stats.rankTitle, 'Escriba da Ordem');
+  assert.equal(stats.streakDays, 2);
+  assert.ok(stats.badges.includes('Vanguarda · 5 prioridades altas'));
+  assert.ok(stats.badges.includes('Guardião do prazo · 5 pontuais'));
+
+  const shared = formatShareableScore('Mago João', stats);
+  assert.ok(shared.includes('Grimório de Mago João'));
+  assert.ok(shared.includes('Nível 3 — Escriba da Ordem'));
+  assert.ok(shared.includes('200 XP'));
 });

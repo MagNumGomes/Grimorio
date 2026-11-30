@@ -11,6 +11,7 @@ import { useColors } from '../theme/ThemeProvider';
 import type { useTasks } from '../hooks/useTasks';
 import type { CreateTaskDTO } from '../../domain/entities/task';
 import { productivityReport } from '../../domain/services/reports';
+import { achievements } from '../../domain/services/productivity';
 import { delegationSuggestions, inferContactsFromHistory, planSchedule } from '../../domain/services/scheduling';
 import { parseTaskImport } from '../../domain/services/taskImport';
 import { taskRepository } from '../../infrastructure/repositories/taskRepository';
@@ -53,6 +54,8 @@ export function InsightsModal({ data, onClose }: { data: ReturnType<typeof useTa
   const heading = (value: string) => <Text style={{ color: c.ink, fontSize: 20, fontWeight: '700', marginVertical: 14 }}>{value}</Text>;
   const text = (value: string) => <Text style={{ color: c.ink, marginVertical: 6 }}>{value}</Text>;
   const selected = data.processedTasks.map(t => t.task);
+  const holder = data.preferences.userName?.trim() || 'Viajante Arcano';
+  const stats = achievements(data.tasks, new Date(), data.state?.sessions ?? []);
   const slides = [...data.projects.filter(p => !p.archived).map(p => ({ title: p.name, body: p.description ?? '', detail: `${data.tasks.filter(t => (t.projectId === p.id || t.projectIds?.includes(p.id)) && t.status === 'done').length} concluídas de ${data.tasks.filter(t => t.projectId === p.id || t.projectIds?.includes(p.id)).length} tarefas` })), ...selected.map(t => ({ title: t.title, body: t.description, detail: `${{ todo: 'A fazer', in_progress: 'Em andamento', done: 'Concluída' }[t.status]} · ${t.category} · ${t.estimatedMinutes} min · ${t.dueDate || 'Sem prazo'}` }))];
   const current = slides[Math.min(slide, Math.max(0, slides.length - 1))];
   const report = data.state && isValidDateFormat(date) ? productivityReport(data.state, period, date === getTodayDateString() ? new Date() : new Date(`${date}T23:59:59`)) : null;
@@ -160,7 +163,8 @@ export function InsightsModal({ data, onClose }: { data: ReturnType<typeof useTa
         {Platform.OS === 'web' && text('A geração e o compartilhamento PNG estão disponíveis no Android.')}
         <View ref={image} collapsable={false} style={{ padding: 20, backgroundColor: '#fffaf0', borderWidth: 2, borderColor: '#96713c', borderRadius: 12 }}>
           <ArcaneSigil size={44} color="#96713c" />
-          <Text style={{ color: '#403243', fontWeight: '800', fontSize: 24 }}>Grimório · Rituais e tarefas</Text>
+          <Text style={{ color: '#403243', fontWeight: '800', fontSize: 22 }}>Grimório de {holder}</Text>
+          <Text style={{ color: '#96713c', fontWeight: '700', fontSize: 13, marginTop: 2 }}>Nível {stats.level} · {stats.rankTitle} · {stats.xp} XP</Text>
           {selected.slice(imagePage * 8, imagePage * 8 + 8).map(t => <Text key={t.id} style={{ color: '#28202a', fontSize: 18, marginTop: 18 }}>{t.status === 'done' ? '✓' : t.status === 'in_progress' ? '◷' : '○'} {t.title}{'\n'}<Text style={{ fontSize: 14 }}>{t.category} · {t.dueDate || 'Sem prazo'} · {t.status === 'done' ? 'Concluída' : t.status === 'in_progress' ? 'Em andamento' : 'A fazer'}</Text></Text>)}
           <Text style={{ color: '#403243', marginTop: 20 }}>Página {imagePage + 1} / {Math.max(1, Math.ceil(selected.length / 8))}</Text>
         </View>

@@ -11,6 +11,8 @@ export interface Goal {
   parentId?: string; target: number; dueDate: string; updatedAt: string;
 }
 export interface Preferences {
+  userName?: string;
+  onboardingCompleted?: boolean;
   folders?: string[];
   theme: 'arcane' | 'forest' | 'ocean'; nightMode: 'off' | 'on' | 'auto';
   nightStart: number; nightEnd: number; density: 'comfortable' | 'compact';

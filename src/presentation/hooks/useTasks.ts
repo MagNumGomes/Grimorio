@@ -105,6 +105,7 @@ export function useTasks() {
     archiveTask: (id: string) => mutate(() => taskRepository.archiveTask(id)),
     restoreTask: (id: string) => mutate(() => taskRepository.restoreTask(id)),
     deleteTask: (id: string) => mutate(() => taskRepository.deleteTask(id)),
+    clearSampleTasks: () => mutate(() => taskRepository.clearSampleTasks()),
     createProject: (dto: CreateProjectDTO) => mutate(() => taskRepository.createProject(dto)),
     deleteProject: async (id: string) => { await mutate(() => taskRepository.deleteProject(id)); if (projectFilter === id) setProjectFilter('all'); },
   };

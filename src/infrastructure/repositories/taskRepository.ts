@@ -30,15 +30,20 @@ function validTimestamp(value: unknown): boolean {
 function assertIds(items: { id: string }[]) {
   if (items.some(item => typeof item.id !== 'string' || !item.id || item.id.length > 120) || new Set(items.map(i => i.id)).size !== items.length) throw new Error('Identificadores inválidos no armazenamento.');
 }
+export const SAMPLE_TASK_IDS = ['task-1', 'task-2', 'task-3', 'task-4'] as const;
+export function isSampleTask(task: Pick<Task, 'id' | 'tags'>): boolean {
+  return (SAMPLE_TASK_IDS as readonly string[]).includes(task.id) || (task.tags ?? []).some(t => t.name.toLowerCase() === 'exemplo');
+}
 export function getInitialSeedTasks(): Task[] {
   // Stable sample revisions cannot outrank real edits when a new device joins a vault.
   const seedTimestamp = '2026-01-01T00:00:00.000Z';
   const future = (days: number) => { const date = new Date(); date.setDate(date.getDate() + days); return formatToDateString(date); };
+  const sampleTag = [{ name: 'Exemplo', color: '#96713c' }];
   const seeds: CreateTaskDTO[] = [
-    { title: 'Revisar o capítulo de poções', description: 'Estudar os ingredientes alquímicos para a infusão do amanhecer.', dueDate: getTodayDateString(), dueTime: '15:00', category: 'Estudos', priority: 'Alta', estimatedMinutes: 25 },
-    { title: 'Responder mensagens da guilda', description: 'Retornar avisos dos mestres sobre a expedição da floresta.', dueDate: getTodayDateString(), dueTime: '11:00', category: 'Pessoal', priority: 'Média', estimatedMinutes: 15, status: 'done' },
-    { title: 'Planejar a semana arcana', description: 'Mapear rituais de foco e metas de estudo para os próximos dias.', dueDate: future(1), dueTime: '09:00', category: 'Organização', priority: 'Alta', estimatedMinutes: 30 },
-    { title: 'Caminhada de recuperação', description: 'Recarregar energia ao ar livre para clarear os pensamentos.', dueDate: future(3), dueTime: '18:00', category: 'Bem-estar', priority: 'Baixa', estimatedMinutes: 20 },
+    { title: 'Revisar o capítulo de poções', description: 'Atividade de exemplo: estude os passos ou edite livremente para testar.', dueDate: getTodayDateString(), dueTime: '15:00', category: 'Estudos', priority: 'Alta', estimatedMinutes: 25, tags: sampleTag },
+    { title: 'Responder mensagens da guilda', description: 'Atividade de exemplo já concluída para demonstrar XP e histórico.', dueDate: getTodayDateString(), dueTime: '11:00', category: 'Pessoal', priority: 'Média', estimatedMinutes: 15, status: 'done', tags: sampleTag },
+    { title: 'Planejar a semana arcana', description: 'Atividade de exemplo: experimente movê-la no Quadro Kanban.', dueDate: future(1), dueTime: '09:00', category: 'Organização', priority: 'Alta', estimatedMinutes: 30, tags: sampleTag },
+    { title: 'Caminhada de recuperação', description: 'Atividade de exemplo: recarregar energia ao ar livre.', dueDate: future(3), dueTime: '18:00', category: 'Bem-estar', priority: 'Baixa', estimatedMinutes: 20, tags: sampleTag },
   ];
   return seeds.map((seed, i) => ({ ...seed, id: `task-${i + 1}`, description: seed.description ?? '', status: seed.status ?? 'todo', archived: false, createdAt: seedTimestamp, updatedAt: seedTimestamp, completedAt: seed.status === 'done' ? seedTimestamp : undefined, subtasks: [] }));
 }
@@ -322,6 +327,18 @@ export class TaskRepository {
   archiveTask(taskId: string): Promise<Task> { return this.updateTask(taskId, { archived: true }); }
   restoreTask(taskId: string): Promise<Task> { return this.mutate(state => { const task = this.update(state, taskId, { archived: false }); task.skipped = false; return task; }); }
   deleteTask(taskId: string): Promise<boolean> { return this.mutate(state => { const count = state.tasks.length; this.stopTaskSessions(state, taskId); state.tasks = state.tasks.filter(t => t.id !== taskId); state.tombstones[`tasks:${taskId}`] = now(); return count !== state.tasks.length; }); }
+  clearSampleTasks(): Promise<number> {
+    return this.mutate(state => {
+      const sampleIds = new Set(state.tasks.filter(isSampleTask).map(t => t.id));
+      for (const sid of sampleIds) {
+        this.stopTaskSessions(state, sid);
+        state.tombstones[`tasks:${sid}`] = now();
+      }
+      state.tasks = state.tasks.filter(t => !sampleIds.has(t.id));
+      state.completionHistory = (state.completionHistory ?? []).filter(r => !sampleIds.has(r.taskId));
+      return sampleIds.size;
+    });
+  }
   resetToInitial(): Promise<Task[]> { return this.mutate(state => { state.tasks = getInitialSeedTasks(); return state.tasks; }); }
   createProject(dto: CreateProjectDTO): Promise<Project> {
     return this.mutate(state => {

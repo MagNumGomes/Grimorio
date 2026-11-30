@@ -14,11 +14,11 @@ import { TaskFormModal } from './TaskFormModal';
 import { requestNotifications } from '../../infrastructure/device/reminders';
 import { FormSection } from './FormSection';
 
-export function SharingModal({ tasks, selectedIds, initialInvitation = '', onClose }: { tasks: Task[]; selectedIds: string[]; initialInvitation?: string; onClose: () => void }) {
+export function SharingModal({ tasks, selectedIds, initialInvitation = '', defaultOwnerName, onClose }: { tasks: Task[]; selectedIds: string[]; initialInvitation?: string; defaultOwnerName?: string; onClose: () => void }) {
   const c = useColors(); const [access, setAccess] = useState<SharedAccess | null>(null); const shared = useSharedList(access);
   const [owned, setOwned] = useState<ShareSummary[]>([]), [joined, setJoined] = useState<SharedAccess[]>([]);
   const [message, setMessage] = useState(''), [busy, setBusy] = useState(false), [configured, setConfigured] = useState(false);
-  const [title, setTitle] = useState('Lista compartilhada'), [ownerName, setOwnerName] = useState('Proprietário');
+  const [title, setTitle] = useState('Lista compartilhada'), [ownerName, setOwnerName] = useState(defaultOwnerName?.trim() || 'Proprietário');
   const [selected, setSelected] = useState(selectedIds); const [link, setLink] = useState(initialInvitation), [generatedLink, setGeneratedLink] = useState('');
   const [name, setName] = useState(''), [email, setEmail] = useState(''), [role, setRole] = useState<'viewer' | 'editor'>('viewer');
   const [comment, setComment] = useState(''), [commentTaskId, setCommentTaskId] = useState(''); const [showCalendar, setShowCalendar] = useState(false);

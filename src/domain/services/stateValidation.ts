@@ -29,6 +29,8 @@ export function normalizeExtras(state: AppState): void {
     }
   }
   const p = state.preferences;
+  check(p.userName === undefined || (typeof p.userName === 'string' && p.userName.length <= 60), 'Nome do usuário inválido.');
+  check(p.onboardingCompleted === undefined || typeof p.onboardingCompleted === 'boolean', 'Estado de introdução inválido.');
   check(p.folders === undefined || (Array.isArray(p.folders) && p.folders.every(f => text(f, 60)) && new Set(p.folders).size === p.folders.length), 'Pastas inválidas.');
   check(p && ['arcane', 'forest', 'ocean'].includes(p.theme) && ['on', 'off', 'auto'].includes(p.nightMode) && ['comfortable', 'compact'].includes(p.density) && ['list', 'kanban', 'matrix'].includes(p.layout) && ['auto', 'low', 'medium', 'high'].includes(p.energy) && typeof p.context === 'string' && p.context.length <= 60 && typeof p.autoTimer === 'boolean' && timestamp(p.updatedAt), 'Preferências inválidas.');
   check([p.nightStart, p.nightEnd].every(n => Number.isInteger(n) && n >= 0 && n <= 23), 'Horário noturno inválido.');

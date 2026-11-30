@@ -248,7 +248,7 @@ export function ProductivityModal({
       />
       {!isFullScreen && <SectionTabs label="Ferramentas do grimório" value={tab} options={tabs} onChange={setTab} />}
       <ScrollView key={tab} contentContainerStyle={{ padding: data.preferences.density === 'compact' ? 12 : 22, maxWidth: 1000, width: '100%', alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
-        {!isFullScreen && tab === 'focus' && <ArcaneJourney tasks={data.tasks} dailyGoal={data.preferences.dailyGoal} reference={clock} />}
+        {!isFullScreen && tab === 'focus' && <ArcaneJourney tasks={data.tasks} sessions={sessions} dailyGoal={data.preferences.dailyGoal} userName={data.preferences.userName} reference={clock} />}
         {!!message && <Text accessibilityRole="alert" style={{ color: c.ink, backgroundColor: c.line, padding: 12, marginVertical: 10 }}>{message}</Text>}
         {(tab === 'focus' || isFullScreen) && <>
           <ArcaneHeading term="sanctuary" />
@@ -388,6 +388,9 @@ export function ProductivityModal({
         </>}
         {!isFullScreen && tab === 'settings' && <>
           {section('Preferências')}
+          <FormSection title="Perfil e conta" description="Seu nome nas conquistas, comentários e listas compartilhadas" initiallyOpen>
+          <TextPreference label="Nome da conta no Grimório" value={data.preferences.userName ?? ''} save={userName => preference({ userName: userName.trim() })} />
+          </FormSection>
           <FormSection title="Aparência" description="Tema, modo noturno, densidade e layout" initiallyOpen>
           <Choices label="Tema" value={data.preferences.theme} options={ [['arcane', 'Arcano'], ['forest', 'Floresta'], ['ocean', 'Oceano']] } onChange={theme => preference({ theme })} />
           <Choices label="Modo noturno" value={data.preferences.nightMode} options={ [['off', 'Desativado'], ['on', 'Ativado'], ['auto', 'Por horário']] } onChange={nightMode => preference({ nightMode })} />

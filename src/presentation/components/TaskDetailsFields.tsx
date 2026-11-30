@@ -10,13 +10,13 @@ import { parseDateTime } from '../../shared/utils/dateUtils';
 import { FormSection } from './FormSection';
 import { ArcaneHeading } from './ArcaneLanguage';
 
-export function TaskDetailsFields({ value, onChange, dueDate, projects, goals, task, history }: { value: TaskDetails; onChange: (value: TaskDetails) => void; dueDate: string; projects: Project[]; goals: Goal[]; task: Task; history: Task[] }) {
+export function TaskDetailsFields({ value, onChange, dueDate, projects, goals, task, history, defaultAuthor }: { value: TaskDetails; onChange: (value: TaskDetails) => void; dueDate: string; projects: Project[]; goals: Goal[]; task: Task; history: Task[]; defaultAuthor?: string }) {
   const c = useColors();
   const [tags, setTags] = useState((value.tags ?? []).map(t => `${t.name}:${t.color}`).join(', '));
   const [reminders, setReminders] = useState((value.reminderMinutes ?? []).join(', '));
   const [exceptions, setExceptions] = useState(value.recurrence?.excludedDates.join(', ') ?? '');
   const [newCommentText, setNewCommentText] = useState('');
-  const [commentAuthor, setCommentAuthor] = useState('Você');
+  const [commentAuthor, setCommentAuthor] = useState(defaultAuthor?.trim() || 'Você');
   const [message, setMessage] = useState('');
   const set = (patch: Partial<TaskDetails>) => onChange({ ...value, ...patch });
   const rule = (patch: Partial<Recurrence>) => set({ recurrence: { frequency: 'daily', interval: 1, anchorDate: dueDate, excludedDates: [], ...value.recurrence, ...patch } });

@@ -18,6 +18,14 @@ export function inferEnergy(tasks: Task[], date = new Date()): 'low' | 'medium' 
 }
 export const XP_PER_LEVEL = 100;
 export const RITUAL_XP = { completion: 10, highPriority: 10, recovery: 5 } as const;
+export function arcaneTitleForLevel(level: number): string {
+  if (level <= 1) return 'Iniciado do Grimório';
+  if (level === 2) return 'Aprendiz dos Rituais';
+  if (level <= 4) return 'Escriba da Ordem';
+  if (level <= 7) return 'Guardião do Santuário';
+  if (level <= 9) return 'Mestre Arcano';
+  return 'Arquimago do Tempo';
+}
 export function completionReward(task: Pick<Task, 'priority' | 'dueDate' | 'dueTime' | 'skipped'>, completedAt: Date) {
   if (task.skipped) return { base: 0, priority: 0, recovery: 0, total: 0 };
   const base = RITUAL_XP.completion;
@@ -25,11 +33,57 @@ export function completionReward(task: Pick<Task, 'priority' | 'dueDate' | 'dueT
   const recovery = (parseDateTime(task.dueDate, task.dueTime)?.getTime() ?? Infinity) < +completedAt ? RITUAL_XP.recovery : 0;
   return { base, priority, recovery, total: base + priority + recovery };
 }
-export function achievements(tasks: Task[], date = new Date()) {
+export function achievements(tasks: Task[], date = new Date(), sessions: TimeSession[] = []) {
   const done = tasks.filter(t => t.status === 'done' && !t.skipped);
   const xp = done.reduce((sum, t) => sum + completionReward(t, new Date(t.completedAt!)).total, 0);
-  const today = done.filter(t => formatToDateString(new Date(t.completedAt!)) === formatToDateString(date)).length;
-  return { xp, level: Math.floor(xp / XP_PER_LEVEL) + 1, completed: done.length, today, badges: [done.length >= 1 && 'Primeiro ritual', done.length >= 10 && 'Constância · 10 rituais', xp >= 500 && 'Mestre do foco'].filter(Boolean) as string[] };
+  const level = Math.floor(xp / XP_PER_LEVEL) + 1;
+  const rankTitle = arcaneTitleForLevel(level);
+  const todayStr = formatToDateString(date);
+  const today = done.filter(t => formatToDateString(new Date(t.completedAt!)) === todayStr).length;
+  const highPriorityDone = done.filter(t => t.priority === 'Alta').length;
+  const onTimeDone = done.filter(t => {
+    if (!t.dueDate || !t.completedAt) return true;
+    const due = parseDateTime(t.dueDate, t.dueTime || '23:59');
+    return !due || Date.parse(t.completedAt) <= +due;
+  }).length;
+  const completedDays = new Set(done.filter(t => t.completedAt).map(t => formatToDateString(new Date(t.completedAt!))));
+  let streakDays = 0;
+  const cursor = new Date(date);
+  cursor.setHours(12, 0, 0, 0);
+  if (!completedDays.has(formatToDateString(cursor))) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  while (completedDays.has(formatToDateString(cursor))) {
+    streakDays++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  const focusMinutes = Math.round(
+    sessions.filter(s => s.kind === 'focus' || s.kind === 'manual').reduce((sum, s) => sum + sessionMinutes(s, date), 0)
+  );
+  const badges = [
+    done.length >= 1 && 'Primeiro ritual',
+    done.length >= 10 && 'Constância · 10 rituais',
+    highPriorityDone >= 5 && 'Vanguarda · 5 prioridades altas',
+    onTimeDone >= 5 && 'Guardião do prazo · 5 pontuais',
+    xp >= 500 && 'Mestre do foco',
+  ].filter(Boolean) as string[];
+  return {
+    xp,
+    level,
+    rankTitle,
+    completed: done.length,
+    today,
+    highPriorityDone,
+    onTimeDone,
+    streakDays,
+    focusMinutes,
+    badges,
+  };
+}
+export function formatShareableScore(userName: string | undefined, stats: ReturnType<typeof achievements>): string {
+  const holder = userName?.trim() || 'Viajante Arcano';
+  const badgeText = stats.badges.length > 0 ? stats.badges.join(' · ') : 'Em busca da primeira insígnia';
+  return `✦ Grimório de ${holder}\n🏆 Nível ${stats.level} — ${stats.rankTitle}\n⚡ ${stats.xp} XP acumulados · ${stats.completed} ${stats.completed === 1 ? 'ritual concluído' : 'rituais concluídos'}\n🔥 Constância: ${stats.streakDays} ${stats.streakDays === 1 ? 'dia ativo' : 'dias ativos'}${stats.focusMinutes > 0 ? ` · ◷ ${stats.focusMinutes} min em foco` : ''}\n🎖️ Insígnias (${stats.badges.length}/5): ${badgeText}`;
 }
 export function goalProgress(goal: Goal, goals: Goal[], tasks: Task[]) {
   const ids = new Set([goal.id]);

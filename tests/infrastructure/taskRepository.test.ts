@@ -110,3 +110,19 @@ test('TaskRepository - Persistence round-trip with IStorage', async () => {
     'Should recover persisted tasks across instances'
   );
 });
+
+test('TaskRepository - First-time user onboarding preferences and clearing sample tasks preserve user tasks', async () => {
+  const repo = new TaskRepository(null);
+  const initial = await repo.getTasks();
+  assert.strictEqual(initial.length, 4);
+  const realTask = await repo.createTask({ title: 'Minha tarefa real', category: 'Trabalho', priority: 'Alta', estimatedMinutes: 45 });
+  await repo.updatePreferences({ userName: 'Mago João', onboardingCompleted: true });
+  const prefs = (await repo.getState()).preferences;
+  assert.strictEqual(prefs.userName, 'Mago João');
+  assert.strictEqual(prefs.onboardingCompleted, true);
+  const removedCount = await repo.clearSampleTasks();
+  assert.strictEqual(removedCount, 4);
+  const remaining = await repo.getTasks();
+  assert.strictEqual(remaining.length, 1);
+  assert.strictEqual(remaining[0].id, realTask.id);
+});

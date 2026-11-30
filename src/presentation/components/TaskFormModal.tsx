@@ -44,6 +44,7 @@ import { colors } from '../theme/colors';
 import { arcaneTitleFont } from '../theme/typography';
 
 interface TaskFormModalProps {
+  defaultAuthor?: string;
   initialValues?: CreateTaskDTO;
   shared?: boolean;
   goals?: Goal[];
@@ -62,6 +63,7 @@ const EFFORT_PRESETS = [15, 30, 45, 60, 90, 120];
 const makeSubId = () => `subtask-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
 export function TaskFormModal({
+  defaultAuthor,
   initialValues, shared = false,
   goals = [], history = [], onSaveTemplate, onSkip,
   projects = [],
@@ -678,7 +680,7 @@ export function TaskFormModal({
                 ) : null}
               </View>
               </FormSection>
-              {shared ? <Field label="Notas compartilhadas" multiline value={details.notes ?? ''} onChange={notes => setDetails(previous => ({ ...previous, notes }))} /> : <TaskDetailsFields key={`${taskToEdit?.id ?? 'new'}:${visible}`} value={details} onChange={setDetails} dueDate={dueDate} projects={projects} goals={goals} history={history} task={{ ...taskToEdit, ...details, id: taskToEdit?.id ?? 'draft', title, description, dueDate, dueTime, estimatedMinutes, priority, category, status: taskToEdit?.status ?? 'todo', archived: false, createdAt: taskToEdit?.createdAt ?? new Date().toISOString(), updatedAt: new Date().toISOString(), subtasks: taskToEdit?.subtasks ?? [] }} />}
+              {shared ? <Field label="Notas compartilhadas" multiline value={details.notes ?? ''} onChange={notes => setDetails(previous => ({ ...previous, notes }))} /> : <TaskDetailsFields key={`${taskToEdit?.id ?? 'new'}:${visible}`} defaultAuthor={defaultAuthor} value={details} onChange={setDetails} dueDate={dueDate} projects={projects} goals={goals} history={history} task={{ ...taskToEdit, ...details, id: taskToEdit?.id ?? 'draft', title, description, dueDate, dueTime, estimatedMinutes, priority, category, status: taskToEdit?.status ?? 'todo', archived: false, createdAt: taskToEdit?.createdAt ?? new Date().toISOString(), updatedAt: new Date().toISOString(), subtasks: taskToEdit?.subtasks ?? [] }} />}
               <FormSection title="Arquivos e notas de voz" description={captureBusy ? 'Gravação ou importação em andamento' : `${attachments.length} anexos · imagens, documentos e áudio`} initiallyOpen={!!attachments.length}>
                 <AttachmentFields attachments={attachments} onChange={setAttachments} onBusyChange={setCaptureBusy} />
               </FormSection>

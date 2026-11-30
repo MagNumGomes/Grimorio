@@ -18,8 +18,8 @@ import { ProductivityModal } from '../components/ProductivityModal';
 import { CompletionModal } from '../components/CompletionModal';
 import { Action, Field, ProgressRing } from '../components/ProductivityControls';
 import { DateTimeField } from '../components/DateTimeField';
-import { taskRepository } from '../../infrastructure/repositories/taskRepository';
-import { sessionMinutes } from '../../domain/services/productivity';
+import { isSampleTask, taskRepository } from '../../infrastructure/repositories/taskRepository';
+import { achievements, arcaneTitleForLevel, completionReward, sessionMinutes, XP_PER_LEVEL } from '../../domain/services/productivity';
 import * as Linking from 'expo-linking';
 import { CaptureModal } from '../components/CaptureModal';
 import { SharingModal } from '../components/SharingModal';
@@ -31,6 +31,7 @@ import { ArcaneJourney } from '../components/ArcaneJourney';
 import { ArcaneSigil } from '../components/ArcaneSigil';
 import { arcaneTitleFont } from '../theme/typography';
 import { ArcaneGuide, ArcaneHeading } from '../components/ArcaneLanguage';
+import { WelcomeOnboardingModal } from '../components/WelcomeOnboardingModal';
 
 export default function HomeScreen() {
   const data = useTasks();
@@ -41,6 +42,7 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
   const colors = useColors();
   const night = useNightMode();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [onboardingManualOpen, setOnboardingManualOpen] = useState(false);
   const [insightsOpen, setInsightsOpen] = useState(false);
   const [kanbanDragging, setKanbanDragging] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
@@ -122,6 +124,9 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
   const todayTasks = data.activeTasks.filter(task => task.dueDate === getTodayDateString());
   const todayCompleted = todayTasks.filter(task => task.status === 'done').length;
   const todayPercent = todayTasks.length ? Math.round(todayCompleted / todayTasks.length * 100) : 0;
+  const sampleTasksCount = useMemo(() => data.tasks.filter(isSampleTask).length, [data.tasks]);
+  const currentStats = useMemo(() => achievements(data.tasks, new Date(), data.state?.sessions ?? []), [data.tasks, data.state?.sessions]);
+  const onboardingVisible = onboardingManualOpen || (!data.loading && !data.error && !!data.state && !data.preferences.onboardingCompleted);
 
   const categoriesProgress = useMemo(() => getAllCategoriesProgress(data.tasks), [data.tasks]);
   const allFolders = useMemo(() => {
@@ -142,7 +147,29 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
           <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: todayPercent }} style={styles.track}><View style={[styles.fill, { width: `${todayPercent}%` }]} /></View>
         </View>
       </View>}
-      {view === 'list' && !data.loading && !data.error && <ArcaneJourney tasks={data.tasks} dailyGoal={data.preferences.dailyGoal} />}
+      {view === 'list' && !data.loading && !data.error && (
+        <ArcaneJourney
+          tasks={data.tasks}
+          sessions={data.state?.sessions ?? []}
+          dailyGoal={data.preferences.dailyGoal}
+          userName={data.preferences.userName}
+          onEditProfile={() => setOnboardingManualOpen(true)}
+        />
+      )}
+      {view === 'list' && sampleTasksCount > 0 && (
+        <View style={[styles.notice, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }]}>
+          <Text style={[styles.text, { flex: 1 }]}>
+            ● Você está vendo {sampleTasksCount} {sampleTasksCount === 1 ? 'atividade de exemplo' : 'atividades de exemplo'} para testar o Grimório.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Remover atividades de exemplo"
+            onPress={() => void run(() => data.clearSampleTasks(), 'Atividades de exemplo removidas. Seu Grimório está pronto!')}
+          >
+            <Text style={{ color: colors.plum, fontWeight: '800', fontSize: 13 }}>✕ Limpar exemplos</Text>
+          </Pressable>
+        </View>
+      )}
       {!['projects', 'calendar'].includes(view) && <View style={styles.segments}>
         {([{ key: 'list', label: 'Lista' }, { key: 'kanban', label: 'Quadro' }, { key: 'matrix', label: 'Matriz' }] as const).map(tab => (
           <Pressable key={tab.key} accessibilityRole="tab" accessibilityState={{ selected: view === tab.key }} style={[styles.tab, view === tab.key && styles.selected]} onPress={() => { setView(tab.key); if (tab.key === 'kanban') data.setStatusFilter('all'); }}>
@@ -325,7 +352,7 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
   return <SafeAreaView style={styles.container}>
     <StatusBar style={night ? 'light' : 'dark'} />
     <View style={styles.header}>
-      <View style={{ flex: 1 }}><Text style={styles.eyebrow}>✦ GRIMÓRIO · {getHeaderDateBr()}</Text><Text accessibilityRole="header" style={styles.title}>{view === 'projects' ? 'Capítulos · Projetos' : view === 'calendar' ? 'Calendário' : data.todayOnly ? 'Seu dia' : 'Rituais · Tarefas'}</Text></View>
+      <View style={{ flex: 1 }}><Text style={styles.eyebrow}>✦ GRIMÓRIO{data.preferences.userName ? ` DE ${data.preferences.userName.toUpperCase()}` : ''} · {getHeaderDateBr()}</Text><Text accessibilityRole="header" style={styles.title}>{view === 'projects' ? 'Capítulos · Projetos' : view === 'calendar' ? 'Calendário' : data.todayOnly ? 'Seu dia' : 'Rituais · Tarefas'}</Text></View>
       <Pressable accessibilityRole="button" accessibilityLabel="Abrir foco, metas e preferências" onPress={() => { setFocusedTaskId(null); setProductivityOpen(true); }} style={styles.focusButton}><Text style={styles.link}>◷ Foco</Text></Pressable>
     </View>
     {view === 'list' && <FlatList data={data.processedTasks} keyExtractor={item => item.task.id} contentContainerStyle={styles.content} ListHeaderComponent={header} ListEmptyComponent={empty}
@@ -351,23 +378,43 @@ function HomeContent({ data }: { data: ReturnType<typeof useTasks> }) {
       <ModalHeader title="Seu grimório · Ferramentas" onClose={() => setMoreOpen(false)} />
       <ScrollView contentContainerStyle={{ padding: 20 }}>
         <Text style={styles.subtitle}>Ferramentas para organizar, compartilhar e acompanhar seu progresso.</Text>
-        <ArcaneGuide />
         <Action label="◈ Relatórios, planejamento, importação e apresentação" onPress={() => { setMoreOpen(false); setInsightsOpen(true); }} />
         <Action label="◷ Foco, histórico, metas e preferências" onPress={() => { setMoreOpen(false); setFocusedTaskId(null); setProductivityOpen(true); }} />
         <Action label="↗ Listas compartilhadas e convites" onPress={() => { setMoreOpen(false); setSharing({ selectedIds: data.processedTasks.map(t => t.task.id) }); }} />
         <Action label={`☷ Arquivo · ${data.archivedTasks.length} rituais`} onPress={() => { setMoreOpen(false); setArchiveOpen(true); }} />
+        <Action label={`✧ Boas-vindas e perfil (${data.preferences.userName || 'Definir nome'})`} onPress={() => { setMoreOpen(false); setOnboardingManualOpen(true); }} />
         <Text style={[styles.heading, { marginTop: 24 }]}>Últimas alterações</Text>
         <Action label="↶ Desfazer" disabled={!data.state?.undo.length} onPress={() => { setMoreOpen(false); void run(() => data.mutate(() => taskRepository.undo()), 'Ação desfeita.'); }} />
         <Action label="↷ Refazer" disabled={!data.state?.redo.length} onPress={() => { setMoreOpen(false); void run(() => data.mutate(() => taskRepository.redo()), 'Ação refeita.'); }} />
+        <ArcaneGuide />
         <Text style={[styles.heading, { marginTop: 24 }]}>Continuidade</Text><Text style={styles.subtitle}>{data.syncStatus}</Text>
       </ScrollView>
     </MobileModal>
-    {formOpen && <TaskFormModal key={taskToEdit?.id ?? 'create'} visible taskToEdit={taskToEdit} initialValues={initialValues} projects={data.projects.filter(p => !p.archived)} goals={data.state?.goals} history={data.tasks} initialProjectId={initialProjectId} onClose={() => setFormOpen(false)} onSubmit={submitTask} onSaveTemplate={async task => { await data.mutate(() => taskRepository.saveTemplate(task.id, task.title)); }} onSkip={async task => { await data.mutate(() => taskRepository.skipOccurrence(task.id)); }} />}
+    {onboardingVisible && (
+      <WelcomeOnboardingModal
+        visible
+        initialUserName={data.preferences.userName ?? ''}
+        hasSampleTasks={sampleTasksCount > 0}
+        onComplete={async ({ userName, clearSamples }) => {
+          await data.mutate(() => taskRepository.updatePreferences({ userName, onboardingCompleted: true }));
+          if (clearSamples) await data.clearSampleTasks();
+          setOnboardingManualOpen(false);
+          setMessage(`Boas-vindas ao seu Grimório, ${userName}!`);
+        }}
+      />
+    )}
+    {formOpen && <TaskFormModal key={taskToEdit?.id ?? 'create'} visible defaultAuthor={data.preferences.userName} taskToEdit={taskToEdit} initialValues={initialValues} projects={data.projects.filter(p => !p.archived)} goals={data.state?.goals} history={data.tasks} initialProjectId={initialProjectId} onClose={() => setFormOpen(false)} onSubmit={submitTask} onSaveTemplate={async task => { await data.mutate(() => taskRepository.saveTemplate(task.id, task.title)); }} onSkip={async task => { await data.mutate(() => taskRepository.skipOccurrence(task.id)); }} />}
     {captureOpen && <CaptureModal onClose={() => setCaptureOpen(false)} onReview={openDraft} onCreateAutomatic={async draft => { await data.createTask(draft); setMessage('Ritual criado automaticamente pelo assistente!'); }} />}
     {insightsOpen && <InsightsModal data={data} onClose={() => setInsightsOpen(false)} />}
-    {sharing && <SharingModal tasks={data.tasks} selectedIds={sharing.selectedIds} initialInvitation={sharing.invitation} onClose={() => setSharing(null)} />}
+    {sharing && <SharingModal tasks={data.tasks} selectedIds={sharing.selectedIds} initialInvitation={sharing.invitation} defaultOwnerName={data.preferences.userName} onClose={() => setSharing(null)} />}
     <ProductivityModal visible={productivityOpen} initialFocusedTaskId={focusedTaskId} onClose={() => { setProductivityOpen(false); setFocusedTaskId(null); }} data={data} onEdit={id => { const task = data.tasks.find(t => t.id === id); if (task) openEdit(task); }} />
-    {completion && <CompletionModal task={completion} minutes={(completion.actualMinutes ?? 0) + (data.state?.sessions ?? []).filter(s => s.taskId === completion.id && !s.endedAt && s.kind !== 'background' && s.kind !== 'break').reduce((sum, s) => sum + sessionMinutes(s), 0)} onClose={() => setCompletion(null)} onComplete={async (actualMinutes, difficulty) => { await data.updateTask(completion.id, { status: 'done', actualMinutes, difficulty }); setMessage('Ritual concluído. Progresso registrado!'); }} />}
+    {completion && <CompletionModal task={completion} currentXp={currentStats.xp} minutes={(completion.actualMinutes ?? 0) + (data.state?.sessions ?? []).filter(s => s.taskId === completion.id && !s.endedAt && s.kind !== 'background' && s.kind !== 'break').reduce((sum, s) => sum + sessionMinutes(s), 0)} onClose={() => setCompletion(null)} onComplete={async (actualMinutes, difficulty) => {
+      const reward = completionReward(completion, new Date());
+      const prevLevel = Math.floor(currentStats.xp / XP_PER_LEVEL) + 1;
+      const nextLevel = Math.floor((currentStats.xp + reward.total) / XP_PER_LEVEL) + 1;
+      await data.updateTask(completion.id, { status: 'done', actualMinutes, difficulty });
+      setMessage(nextLevel > prevLevel ? `✦ Subida de Nível! Você alcançou o Nível ${nextLevel} · ${arcaneTitleForLevel(nextLevel)}!` : 'Ritual concluído. Progresso registrado!');
+    }} />}
     <ProjectModal visible={projectOpen} onClose={() => setProjectOpen(false)} onSubmit={async dto => { await data.createProject(dto); setMessage('Projeto criado.'); }} />
     <ArchivedTasksModal visible={archiveOpen} archivedTasks={data.archivedTasks} onClose={() => setArchiveOpen(false)} onRestore={async id => { await data.restoreTask(id); }} onDelete={async id => { await data.deleteTask(id); }} />
   </SafeAreaView>;
